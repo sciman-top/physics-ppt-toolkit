@@ -1131,6 +1131,78 @@ try {
     Remove-Item -LiteralPath $zipProbePath -Force -ErrorAction SilentlyContinue
 }
 
+# Formula carrier audit probe: the inventory is the delivery-facing counter
+# for silent OLE coverage gaps (2026-11-26 18.2 retro). A minimal in-memory
+# pptx fixture proves the counter says "no" before it is trusted to say how
+# many: 0/2/1 across three slides must be counted exactly (2 = the
+# AlternateContent Choice/Fallback twin case, deduplicated by r:id; the
+# non-Equation progId OLE rel must be excluded), and the workflow wiring
+# must surface the summary line the retro required.
+$carrierCommonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\PhysicsPpt.Common.ps1'), [ref]$null, [ref]$null)
+foreach ($carrierFnName in @('Get-PptxFormulaCarrierInventory', 'Get-PresentationOrderSlidePartMap', 'Resolve-PackageTarget')) {
+    $carrierFn = $carrierCommonAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $carrierFnName }, $true) | Select-Object -First 1
+    if ($null -eq $carrierFn) { throw "Carrier audit function definition not found: $carrierFnName" }
+    Invoke-Expression $carrierFn.Extent.Text
+}
+$carrierFixturePath = Join-Path $env:TEMP ("carrier-audit-probe-" + [guid]::NewGuid().ToString('N') + '.pptx')
+try {
+    $fixtureStream = [System.IO.File]::Create($carrierFixturePath)
+    $fixtureZip = New-Object System.IO.Compression.ZipArchive($fixtureStream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $slideXmls = [ordered]@{
+            'ppt/slides/slide1.xml' = '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>text only</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>'
+            'ppt/slides/slide2.xml' = '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><p:cSld><p:spTree><p:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent><mc:Choice Requires="v"><p:oleObj name="E1" r:id="rId1" progId="Equation.DSMT4"><p:embed/></p:oleObj></mc:Choice><mc:Fallback><p:oleObj name="E1" r:id="rId1" progId="Equation.DSMT4"><p:embed/><p:pic><a:blip r:embed="rId2"/></p:pic></p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame><p:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj name="E2" r:id="rId3" progId="Equation.DSMT4"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame><p:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj name="N" r:id="rId4" progId="Excel.Sheet.12"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>'
+            'ppt/slides/slide3.xml' = '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><p:cSld><p:spTree><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath><m:oMath><m:r><m:t>y</m:t></m:r></m:oMath></p:spTree></p:cSld></p:sld>'
+        }
+        foreach ($slideEntryName in @($slideXmls.Keys)) {
+            $slideStream = $fixtureZip.CreateEntry($slideEntryName).Open()
+            try { $slideBytes = [System.Text.Encoding]::UTF8.GetBytes([string]$slideXmls[$slideEntryName]); $slideStream.Write($slideBytes, 0, $slideBytes.Length) } finally { $slideStream.Dispose() }
+        }
+        $presStream = $fixtureZip.CreateEntry('ppt/presentation.xml').Open()
+        try { $presBytes = [System.Text.Encoding]::UTF8.GetBytes('<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rIdS1"/><p:sldId id="257" r:id="rIdS2"/><p:sldId id="258" r:id="rIdS3"/></p:sldIdLst></p:presentation>'); $presStream.Write($presBytes, 0, $presBytes.Length) } finally { $presStream.Dispose() }
+        $presRelsStream = $fixtureZip.CreateEntry('ppt/_rels/presentation.xml.rels').Open()
+        try { $presRelsBytes = [System.Text.Encoding]::UTF8.GetBytes('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rIdS2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/><Relationship Id="rIdS3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/></Relationships>'); $presRelsStream.Write($presRelsBytes, 0, $presRelsBytes.Length) } finally { $presRelsStream.Dispose() }
+        $s2RelsStream = $fixtureZip.CreateEntry('ppt/slides/_rels/slide2.xml.rels').Open()
+        try { $s2RelsBytes = [System.Text.Encoding]::UTF8.GetBytes('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/e1.bin"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/img1.png"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/e2.bin"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/n.bin"/></Relationships>'); $s2RelsStream.Write($s2RelsBytes, 0, $s2RelsBytes.Length) } finally { $s2RelsStream.Dispose() }
+    } finally { $fixtureZip.Dispose(); $fixtureStream.Dispose() }
+    $carrierInventory = Get-PptxFormulaCarrierInventory -PptxPath $carrierFixturePath
+    if ([string]$carrierInventory.status -ne 'Completed') { throw ("Carrier audit fixture probe failed: status=$($carrierInventory.status) error=$($carrierInventory.error)") }
+    if ([int]$carrierInventory.slideCount -ne 3) { throw ("Carrier audit fixture slide count: expected 3, got $($carrierInventory.slideCount)") }
+    if ([int]$carrierInventory.nativeOfficeMath -ne 2) { throw ("Carrier audit fixture native oMath: expected 2, got $($carrierInventory.nativeOfficeMath)") }
+    if ([int]$carrierInventory.oleEquation -ne 2) { throw ("Carrier audit fixture OLE equations: expected 2 (twin deduplicated, non-Equation progId excluded), got $($carrierInventory.oleEquation)") }
+    if ((@($carrierInventory.slidesWithOle) -join ',') -ne '2') { throw ("Carrier audit fixture OLE pages: expected '2', got '$(@($carrierInventory.slidesWithOle) -join ',')'") }
+    if ([string]$carrierInventory.oleBySlide['2'] -ne '2') { throw ("Carrier audit fixture per-slide OLE map: expected slide 2 -> 2, got $($carrierInventory.oleBySlide['2'])") }
+
+    # Fallback retention positive control: a converted FormulaOmml ships its
+    # original OLE inside mc:Fallback (the OLE batch's retention contract).
+    # Those retained twins must NOT count as unconverted carriers, or every
+    # post-batch delivery would permanently report an OLE gap (v8 probe:
+    # s37 showed 12 oleObj, all inside Fallback, 0 in Choice).
+    $fixtureStream2 = [System.IO.File]::Create($carrierFixturePath)
+    $fixtureZip2 = New-Object System.IO.Compression.ZipArchive($fixtureStream2, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $convSlide = '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><p:cSld><p:spTree><mc:AlternateContent><mc:Choice Requires="a14"><p:sp><p:txBody><a14:m><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></a14:m></p:txBody></p:sp></mc:Choice><mc:Fallback><p:sp><p:txBody><a:p><a:r><a:t>fallback</a:t></a:r></a:p></p:txBody></p:sp><p:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj name="E" r:id="rId1" progId="Equation.DSMT4"><p:embed/></p:oleObj></a:graphicData></a:graphic></p:graphicFrame></mc:Fallback></mc:AlternateContent></p:spTree></p:cSld></p:sld>'
+        $slideStream2 = $fixtureZip2.CreateEntry('ppt/slides/slide1.xml').Open()
+        try { $sb2 = [System.Text.Encoding]::UTF8.GetBytes($convSlide); $slideStream2.Write($sb2, 0, $sb2.Length) } finally { $slideStream2.Dispose() }
+        $presStream2 = $fixtureZip2.CreateEntry('ppt/presentation.xml').Open()
+        try { $pb2 = [System.Text.Encoding]::UTF8.GetBytes('<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rIdS1"/></p:sldIdLst></p:presentation>'); $presStream2.Write($pb2, 0, $pb2.Length) } finally { $presStream2.Dispose() }
+        $presRelsStream2 = $fixtureZip2.CreateEntry('ppt/_rels/presentation.xml.rels').Open()
+        try { $prb2 = [System.Text.Encoding]::UTF8.GetBytes('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>'); $presRelsStream2.Write($prb2, 0, $prb2.Length) } finally { $presRelsStream2.Dispose() }
+        $s1RelsStream2 = $fixtureZip2.CreateEntry('ppt/slides/_rels/slide1.xml.rels').Open()
+        try { $srb2 = [System.Text.Encoding]::UTF8.GetBytes('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/e.bin"/></Relationships>'); $s1RelsStream2.Write($srb2, 0, $srb2.Length) } finally { $s1RelsStream2.Dispose() }
+    } finally { $fixtureZip2.Dispose(); $fixtureStream2.Dispose() }
+    $carrierInventory2 = Get-PptxFormulaCarrierInventory -PptxPath $carrierFixturePath
+    if ([int]$carrierInventory2.oleEquation -ne 0) { throw ("Carrier audit Fallback retention control: expected oleEquation=0 (retained Fallback OLE is not an unconverted carrier), got $($carrierInventory2.oleEquation)") }
+    if ([int]$carrierInventory2.nativeOfficeMath -ne 1) { throw ("Carrier audit Fallback retention control: expected native oMath=1 (Choice-side a14:m counts), got $($carrierInventory2.nativeOfficeMath)") }
+} finally {
+    Remove-Item -LiteralPath $carrierFixturePath -Force -ErrorAction SilentlyContinue
+}
+$carrierWiringText = Get-Content -LiteralPath (Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1') -Raw -Encoding UTF8
+if ($carrierWiringText -notmatch [regex]::Escape('公式载体审计（交付件）')) { throw 'Workflow summary must surface the carrier audit line (公式载体审计（交付件）).' }
+if ($carrierWiringText -notmatch [regex]::Escape('$manifest | Add-Member -NotePropertyName formulaCarrierAudit')) { throw 'Workflow must record formulaCarrierAudit into the manifest.' }
+if ($carrierWiringText -notmatch '\[switch\]\$AllowOleFormulaCarriers') { throw 'Workflow must expose the explicit -AllowOleFormulaCarriers acknowledgment switch.' }
+if ($carrierWiringText -notmatch [regex]::Escape('Get-PptxFormulaCarrierInventory -PptxPath $auditFinalPptx')) { throw 'Workflow carrier audit must call the inventory helper.' }
+
 # Size-fit terminal gate probe: the display-fit step must end with a
 # PowerPoint re-measurement and a post-check throw naming the still-
 # overflowing shapes. The 2026-11-06 rewrite (measure-unwrapped → relocate/

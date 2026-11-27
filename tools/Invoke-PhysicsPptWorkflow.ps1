@@ -115,6 +115,10 @@ param(
     [switch]$HighlightBox,
     [switch]$ApplyFormulaOmmlWhitelist,
     [switch]$FormulaOmmlVisualAudit,
+    # Explicit acknowledgment for shipping MathType OLE equation carriers that
+    # the carrier audit finds in the final delivery (e.g. awaiting a separate
+    # OLE batch). Without it, oleEquation > 0 fails the full chain.
+    [switch]$AllowOleFormulaCarriers,
     [ValidateSet('ReportOnly', 'CandidateOnly', 'ReviewRequired', 'ExplicitMigration')]
     [string]$FormulaProcessingMode = '',
     [switch]$SkipPreflightReport,
@@ -1397,6 +1401,31 @@ function Write-Summary {
     $finalVisualItemsForStructure = @((Get-ObjectPropertyValue -Object $Manifest -PropertyName 'finalVisualAuditArtifacts' -DefaultValue @()))
     if ($finalVisualItemsForStructure.Count -gt 0) {
         $lines.Add('- `17_全链最终审查/`：从全链最终 PPTX 副本导出的逐页 PNG；启用深度审查时包含规则审计与规范化基线差异确认')
+    }
+    # Carrier audit line: the delivery-facing quantification of what was NOT
+    # converted. Locked text format (see gate probe) — oleEquation > 0 must be
+    # visible here in every delivery, declared or not.
+    $carrierAuditItems = @((Get-ObjectPropertyValue -Object $Manifest -PropertyName 'formulaCarrierAudit' -DefaultValue @()))
+    if ($carrierAuditItems.Count -gt 0) {
+        $carrierNativeTotal = 0
+        $carrierOleTotal = 0
+        $carrierOlePages = New-Object System.Collections.Generic.List[string]
+        $carrierAuditFailedDecks = 0
+        foreach ($carrierItem in $carrierAuditItems) {
+            if ([string](Get-ObjectPropertyValue -Object $carrierItem -PropertyName 'status' -DefaultValue '') -ne 'Completed') { $carrierAuditFailedDecks++; continue }
+            $carrierNativeTotal += [int](Get-ObjectPropertyValue -Object $carrierItem -PropertyName 'nativeOfficeMath' -DefaultValue 0)
+            $itemOleCount = [int](Get-ObjectPropertyValue -Object $carrierItem -PropertyName 'oleEquation' -DefaultValue 0)
+            $carrierOleTotal += $itemOleCount
+            if ($itemOleCount -gt 0) {
+                $carrierOlePages.Add(($(Get-ObjectPropertyValue -Object $carrierItem -PropertyName 'oleBySlide' -DefaultValue (@{})).GetEnumerator() | ForEach-Object { "p$($_.Key)=$($_.Value)" }) -join ',') | Out-Null
+            }
+        }
+        $carrierNote = if ($carrierOleTotal -gt 0 -and $AllowOleFormulaCarriers) { '；已声明保留（-AllowOleFormulaCarriers）' } elseif ($carrierOleTotal -gt 0) { '；未声明保留即全链失败' } else { '' }
+        $carrierPagesText = if ($carrierOlePages.Count -gt 0) { '（' + ($carrierOlePages.ToArray() -join '；') + '）' } else { '' }
+        $lines.Add("- 公式载体审计（交付件）：原生 oMath=$carrierNativeTotal，OLE 公式=$carrierOleTotal$carrierPagesText$carrierNote")
+        if ($carrierAuditFailedDecks -gt 0) {
+            $lines.Add("- 公式载体审计失败：$carrierAuditFailedDecks 个文件（见 manifest.formulaCarrierAudit[].error）")
+        }
     }
     if ($null -ne $formulaOmmlArtifacts) {
         $candidateStatus = Get-ObjectPropertyValue -Object $formulaOmmlArtifacts -PropertyName 'candidateStatus' -DefaultValue ''
@@ -3165,6 +3194,70 @@ $deliveryPackaging = Complete-FinalDeliveryPackaging -Manifest $manifest
 $manifest = $deliveryPackaging.Manifest
 $manifest | Add-Member -NotePropertyName deliveryPackaging -NotePropertyValue $deliveryPackaging.Receipt -Force
 
+# Carrier audit on the delivered bytes: the counter-mechanism for silent
+# coverage gaps (2026-11-26 18.2 retro — 18 OLE equations shipped with
+# "公式写回进入交付件 1/1" because no delivery metric counted what was NOT
+# converted). Pure XML, runs in seconds, never opens PowerPoint.
+$formulaCarrierAuditFiles = New-Object System.Collections.Generic.List[object]
+foreach ($auditFile in @((Get-ObjectPropertyValue -Object $manifest -PropertyName 'files' -DefaultValue @()))) {
+    $auditInput = [string](Get-ObjectPropertyValue -Object $auditFile -PropertyName 'input' -DefaultValue '')
+    $auditName = if (-not [string]::IsNullOrWhiteSpace($auditInput)) { [System.IO.Path]::GetFileNameWithoutExtension($auditInput) } else { 'unknown' }
+    $auditFinalPptx = ''
+    $chainForAudit = Get-ObjectPropertyValue -Object $manifest -PropertyName 'brandStageArtifacts' -DefaultValue $null
+    if ($null -ne $chainForAudit) {
+        foreach ($auditRecord in @((Get-ObjectPropertyValue -Object $chainForAudit -PropertyName 'files' -DefaultValue @()))) {
+            if ([string](Get-ObjectPropertyValue -Object $auditRecord -PropertyName 'file' -DefaultValue '') -eq $auditInput) {
+                $auditFinalPptx = [string](Get-ObjectPropertyValue -Object $auditRecord -PropertyName 'finalPptx' -DefaultValue '')
+            }
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($auditFinalPptx)) {
+        $auditFinalPptx = [string](Get-ObjectPropertyValue -Object $auditFile -PropertyName 'normalizedPptx' -DefaultValue '')
+    }
+    $auditRecord2 = [ordered]@{
+        file = $auditInput
+        finalPptx = $auditFinalPptx
+        status = 'SkippedNoFinalPptx'
+        error = ''
+        slideCount = 0
+        nativeOfficeMath = 0
+        oleEquation = 0
+        pictureShapes = 0
+        slidesWithOle = @()
+        oleBySlide = @{}
+    }
+    if (-not [string]::IsNullOrWhiteSpace($auditFinalPptx) -and (Test-Path -LiteralPath $auditFinalPptx -PathType Leaf)) {
+        $auditInventory = Get-PptxFormulaCarrierInventory -PptxPath $auditFinalPptx
+        $auditRecord2.status = [string]$auditInventory.status
+        $auditRecord2.error = [string]$auditInventory.error
+        $auditRecord2.slideCount = [int]$auditInventory.slideCount
+        $auditRecord2.nativeOfficeMath = [int]$auditInventory.nativeOfficeMath
+        $auditRecord2.oleEquation = [int]$auditInventory.oleEquation
+        $auditRecord2.pictureShapes = [int]$auditInventory.pictureShapes
+        $auditRecord2.slidesWithOle = @($auditInventory.slidesWithOle.ToArray())
+        $auditRecord2.oleBySlide = $auditInventory.oleBySlide
+    }
+    $formulaCarrierAuditFiles.Add([pscustomobject]$auditRecord2) | Out-Null
+}
+$manifest | Add-Member -NotePropertyName formulaCarrierAudit -NotePropertyValue $formulaCarrierAuditFiles.ToArray() -Force
+$carrierAuditFailures = New-Object System.Collections.Generic.List[string]
+foreach ($auditItem in @($formulaCarrierAuditFiles.ToArray())) {
+    $auditLabel = if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'file' -DefaultValue ''))) {
+        [System.IO.Path]::GetFileNameWithoutExtension([string](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'file' -DefaultValue ''))
+    } else { 'unknown' }
+    if ([string](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'status' -DefaultValue '') -eq 'Failed') {
+        $carrierAuditFailures.Add("${auditLabel}: carrier audit failed: $([string](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'error' -DefaultValue ''))") | Out-Null
+        continue
+    }
+    if ([string](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'status' -DefaultValue '') -ne 'Completed') { continue }
+    # A user decision to ship OLE carriers is legitimate; an undeclared one is
+    # not. The gate only fails the chain when OLE carriers reach delivery
+    # without the explicit acknowledgment switch below.
+    if ([int](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'oleEquation' -DefaultValue 0) -gt 0 -and -not $AllowOleFormulaCarriers) {
+        $carrierAuditFailures.Add("${auditLabel}: delivery still ships $([int](Get-ObjectPropertyValue -Object $auditItem -PropertyName 'oleEquation' -DefaultValue 0)) OLE equation carrier(s) on page(s) $((@(Get-ObjectPropertyValue -Object $auditItem -PropertyName 'slidesWithOle' -DefaultValue @()) | ForEach-Object { [string]$_ }) -join ','); run the OLE formula batch or pass -AllowOleFormulaCarriers to acknowledge.") | Out-Null
+    }
+}
+
 Write-Host "Step ${stepCount}/${stepCount}: write summary and manifest"
 $currentManifest = $manifest
 # Both deep comparisons bind a *previously prepared* AI packet to the current
@@ -3197,6 +3290,10 @@ if (-not [string]::IsNullOrWhiteSpace($AiVisualReviewResult)) {
     $manifest | Add-Member -NotePropertyName aiVisualReview -NotePropertyValue (Get-ObjectPropertyValue -Object $importedManifest -PropertyName 'aiVisualReview' -DefaultValue $null) -Force
 }
 $fullChainFailures = @(Get-FullChainDeliveryFailures -Manifest $manifest)
+# Undeclared OLE carriers found by the packaging-time audit fail the full
+# chain; declared ones (-AllowOleFormulaCarriers) are summarized honestly
+# without failing the run.
+foreach ($carrierFailure in @($carrierAuditFailures.ToArray())) { $fullChainFailures += [string]$carrierFailure }
 $manifest | Add-Member -NotePropertyName fullChainFailures -NotePropertyValue $fullChainFailures -Force
 $manifest | Add-Member -NotePropertyName fullChainStatus -NotePropertyValue $(if (-not $FullChain) { 'NotRequested' } elseif ($fullChainFailures.Count -eq 0) { 'Completed' } else { 'Failed' }) -Force
 $aiVisualReviewGate = Get-ObjectPropertyValue -Object $manifest -PropertyName 'aiVisualReview' -DefaultValue $null

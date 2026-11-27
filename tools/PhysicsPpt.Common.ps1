@@ -455,10 +455,71 @@ function New-PowerPointApplication {
         $guardVisible = $false
         $guardBusy = $false
         try { $guardVisible = ([int]$application.Visible -ne 0) } catch { }
-        try { $guardBusy = ($application.Presentations.Count -gt 0 -or $application.ProtectedViewWindows.Count -gt 0) } catch { $guardBusy = $true }
+        # COM transient rejects (RPC_E_CALL_REJECTED family) on Presentations/
+        # ProtectedViewWindows reads must NOT count as busy: right after a large
+        # deck closes, the activation re-entering during PowerPoint's teardown
+        # window can reject the count probe while the instance is actually
+        # empty and hidden (18.2 v8 five-run evidence: size-fit passed on its
+        # 3rd internal retry, final-pdf failed all 3 — pure timing). Fail-closed
+        # on probe errors turned those transient rejects into session-refusals.
+        # The retry below re-probes; a genuinely busy user session stays busy
+        # on every probe and still refuses, so fail-closed is only needed when
+        # the probes persistently fail, not on a single rejection.
+        $probeErrors = 0
+        for ($guardProbe = 1; $guardProbe -le 5; $guardProbe++) {
+            $probeRejected = $false
+            $probeBusy = $false
+            try { $probeBusy = ($application.Presentations.Count -gt 0 -or $application.ProtectedViewWindows.Count -gt 0) } catch { $probeRejected = $true }
+            if ($probeRejected) {
+                $probeErrors++
+                Start-Sleep -Milliseconds 800
+                continue
+            }
+            $guardBusy = $probeBusy
+            $probeErrors = 0
+            break
+        }
+        if ($probeErrors -gt 0) { $guardBusy = $true }
         if ($guardVisible -or $guardBusy) {
+            # A visible instance holding ZERO decks is never a user session
+            # (a human session by definition has an open deck — that is the
+            # guard's own busy evidence line). It is this or a prior
+            # automation run's leftover whose Quit() teardown is still in
+            # flight (race probe: the dying process lingers seconds with
+            # Visible left non-zero). Reclaim it: graceful quit + bounded
+            # teardown wait, then re-probe. A instance with decks/PVW still
+            # refuses untouched, so the user-session contract is unchanged.
+            if (-not $guardBusy) {
+                try { $application.Quit() | Out-Null } catch { }
+                $teardownDeadline = (Get-Date).AddSeconds(25)
+                while ((Get-Date) -lt $teardownDeadline) {
+                    if (@((Get-Process -Name POWERPNT -ErrorAction SilentlyContinue)).Count -eq 0) { break }
+                    Start-Sleep -Milliseconds 500
+                }
+                Release-ComObjectSafe -ComObject $application
+                $retryApplication = $null
+                $reclaimed = $false
+                try {
+                    $retryApplication = New-Object -ComObject PowerPoint.Application
+                    $retryVisible = $true
+                    try { $retryVisible = ([int]$retryApplication.Visible -ne 0) } catch { }
+                    $retryBusy = $false
+                    try { $retryBusy = ($retryApplication.Presentations.Count -gt 0 -or $retryApplication.ProtectedViewWindows.Count -gt 0) } catch { $retryBusy = $true }
+                    $reclaimed = (-not $retryVisible -and -not $retryBusy)
+                    if ($reclaimed) { return $retryApplication }
+                } catch { }
+                if ($null -ne $retryApplication) {
+                    Release-ComObjectSafe -ComObject $retryApplication
+                }
+            }
+            $evidenceVisible = ''
+            try { $evidenceVisible = [string][int]$application.Visible } catch { $evidenceVisible = 'unreadable' }
+            $evidenceDecks = ''
+            try { $evidenceDecks = [string]$application.Presentations.Count } catch { $evidenceDecks = 'unreadable' }
+            $evidencePvw = ''
+            try { $evidencePvw = [string]$application.ProtectedViewWindows.Count } catch { $evidencePvw = 'unreadable' }
             Release-ComObjectSafe -ComObject $application
-            throw 'PowerPoint is currently in use (a visible window or open presentations already exist). Close PowerPoint and rerun, or wait until editing is done: automation must not share an interactive session.'
+            throw ('PowerPoint is currently in use (a visible window or open presentations already exist). Close PowerPoint and rerun, or wait until editing is done: automation must not share an interactive session. [guard evidence: Visible={0}; Presentations={1}; ProtectedViewWindows={2}; probeErrors={3}; zeroDeckReclaim={4}]' -f $evidenceVisible, $evidenceDecks, $evidencePvw, $probeErrors, $reclaimed)
         }
     }
     $attachedBusy = $true
@@ -502,6 +563,18 @@ function Stop-PowerPointApplicationIfIdle {
     try {
         if ($Application.Presentations.Count -eq 0 -and $Application.ProtectedViewWindows.Count -eq 0) {
             $Application.Quit() | Out-Null
+            # Quit() is asynchronous: the exiting process lingers for seconds and
+            # a back-to-back New-PowerPointApplication re-attaches to the dying
+            # instance (Visible left non-zero), which the user-session guard then
+            # correctly refuses — an automation self-race, not a user session
+            # (18.2 v8 final-pdf retry, race probe reproduced). Wait the process
+            # out so the next activation sees a clean slate. The handle bound is
+            # best-effort: a timeout just proceeds, the guard still fails loud.
+            $deadline = (Get-Date).AddSeconds(20)
+            while ((Get-Date) -lt $deadline) {
+                if (@((Get-Process -Name POWERPNT -ErrorAction SilentlyContinue)).Count -eq 0) { break }
+                Start-Sleep -Milliseconds 500
+            }
         }
     } catch { }
 }
@@ -1454,4 +1527,126 @@ function Get-OleEquationCjkFingerprint {
         if ($chars.Count -gt 0) { break }
     }
     return ,(($chars | Sort-Object) -join '')
+}
+
+function Get-PptxFormulaCarrierInventory {
+    <#
+      Pure-XML carrier audit for a delivered PPTX: per-page counts of native
+      OfficeMath (m:oMath), MathType OLE equation objects (Equation.DSMT4 via
+      slide rels) and picture shapes. Zip-level only — never opens PowerPoint,
+      so it is safe to run against a deliverable at any time. This is the
+      counter-mechanism for silent coverage gaps: a deck that still ships OLE
+      carriers shows up here as oleEquation > 0 instead of being rediscovered
+      by the user.
+    #>
+    param([string]$PptxPath)
+
+    $inventory = [ordered]@{
+        status = 'Pending'
+        error = ''
+        slideCount = 0
+        nativeOfficeMath = 0
+        oleEquation = 0
+        pictureShapes = 0
+        slidesWithOle = (New-Object System.Collections.Generic.List[int])
+        oleBySlide = [ordered]@{}
+    }
+    if ([string]::IsNullOrWhiteSpace($PptxPath) -or -not (Test-Path -LiteralPath $PptxPath -PathType Leaf)) {
+        $inventory.status = 'Failed'
+        $inventory.error = "PPTX not found: $PptxPath"
+        return [pscustomobject]$inventory
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipStream = $null
+    $zip = $null
+    try {
+        $zipStream = [System.IO.File]::Open($PptxPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $zip = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Read)
+
+        $slideMap = Get-PresentationOrderSlidePartMap -Zip $zip
+        $inventory.slideCount = $slideMap.Keys.Count
+        if ($inventory.slideCount -eq 0) {
+            $inventory.status = 'Failed'
+            $inventory.error = 'No slides found in presentation.xml order map.'
+            return [pscustomobject]$inventory
+        }
+
+        foreach ($pageNumber in @($slideMap.Keys | Sort-Object)) {
+            $partName = [string]$slideMap[$pageNumber]
+            $slideText = Read-ZipEntryText -Zip $zip -EntryName $partName
+            if ([string]::IsNullOrWhiteSpace($slideText)) { continue }
+            [int]$inventory.nativeOfficeMath += ([System.Text.RegularExpressions.Regex]::Matches($slideText, '<m:oMath\b')).Count
+            [int]$inventory.pictureShapes += ([System.Text.RegularExpressions.Regex]::Matches($slideText, '<p:pic>')).Count
+
+            # Count OLE equation objects by joining two facts: progId lives on the
+            # graphicFrame in the slide XML, the oleObject relationship lives in the
+            # slide rels. AlternateContent Choice/Fallback twins duplicate the same
+            # graphicFrame with the same r:id (18.2 s37 showed 12 progId hits for 6
+            # real objects), so the rId set is the deduplicated carrier count.
+            [int]$slideOleCount = 0
+            $oleRelIds = New-Object 'System.Collections.Generic.HashSet[string]'
+            $relsEntryName = 'ppt/slides/_rels/' + (Split-Path $partName -Leaf) + '.rels'
+            $relsEntry = $zip.GetEntry($relsEntryName)
+            if ($null -ne $relsEntry) {
+                $relsText = Read-ZipEntryText -Zip $zip -EntryName $relsEntryName
+                if (-not [string]::IsNullOrWhiteSpace($relsText)) {
+                    foreach ($relMatch in [System.Text.RegularExpressions.Regex]::Matches($relsText, '<Relationship\b[^>]*>')) {
+                        $relXml = $relMatch.Value
+                        if ($relXml -notmatch 'Type="[^"]*/oleObject"') { continue }
+                        $null = $oleRelIds.Add([string]([System.Text.RegularExpressions.Regex]::Match($relXml, 'Id="([^"]+)"').Groups[1].Value))
+                    }
+                }
+            }
+            if ($oleRelIds.Count -gt 0) {
+                # The r:id the oleObject relationship resolves lives on p:oleObj
+                # inside a:graphicData (Choice/Fallback twins share it); the frame's
+                # other r:embed hits are the Fallback preview image and must not
+                # participate, so scan only p:oleObj elements. OLE objects inside
+                # mc:Fallback are deliberately retained fallback twins of a
+                # converted FormulaOmml (the OLE batch keeps the original OLE as
+                # the non-a14 rendering path) and are NOT unconverted carriers:
+                # only Choice/activation-path OLE objects count, because those
+                # are what every modern PowerPoint actually renders (v8 probe:
+                # s37 shipped 12 oleObj, all 12 inside Fallback, 0 in Choice).
+                $equationRIds = New-Object 'System.Collections.Generic.HashSet[string]'
+                $fallbackZones = New-Object System.Collections.Generic.List[System.Text.RegularExpressions.Match]
+                foreach ($fbMatch in [System.Text.RegularExpressions.Regex]::Matches($slideText, '<mc:Fallback>.*?</mc:Fallback>', [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
+                    $fallbackZones.Add($fbMatch) | Out-Null
+                }
+                foreach ($oleObjMatch in [System.Text.RegularExpressions.Regex]::Matches($slideText, '<p:oleObj\b[^>]*>', [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
+                    $oleObjXml = $oleObjMatch.Value
+                    $oleObjIndex = $oleObjMatch.Index
+                    $inFallback = $false
+                    foreach ($fbMatch in $fallbackZones) {
+                        if ($oleObjIndex -ge $fbMatch.Index -and $oleObjIndex -lt ($fbMatch.Index + $fbMatch.Length)) { $inFallback = $true; break }
+                    }
+                    if ($inFallback) { continue }
+                    $progId = [string]([System.Text.RegularExpressions.Regex]::Match($oleObjXml, 'progId="([^"]+)"').Groups[1].Value)
+                    if ($progId -notmatch '^Equation\.') { continue }
+                    $rId = [string]([System.Text.RegularExpressions.Regex]::Match($oleObjXml, 'r:id="([^"]+)"').Groups[1].Value)
+                    if (-not [string]::IsNullOrWhiteSpace($rId) -and $oleRelIds.Contains($rId)) {
+                        $null = $equationRIds.Add($rId)
+                    }
+                }
+                $slideOleCount = $equationRIds.Count
+            }
+            if ($slideOleCount -gt 0) {
+                [int]$inventory.oleEquation += $slideOleCount
+                $inventory.slidesWithOle.Add([int]$pageNumber)
+                # OrderedDictionary int keys hit the index setter and throw
+                # ("Parameter 'index'") under pwsh 7 for a fresh [ordered]@{}
+                # (live-probed); string keys are the portable carrier.
+                $inventory.oleBySlide[[string]$pageNumber] = $slideOleCount
+            }
+        }
+        $inventory.status = 'Completed'
+    } catch {
+        $inventory.status = 'Failed'
+        $inventory.error = $_.Exception.Message
+    } finally {
+        if ($null -ne $zip) { $zip.Dispose() }
+        if ($null -ne $zipStream) { $zipStream.Dispose() }
+    }
+    return [pscustomobject]$inventory
 }

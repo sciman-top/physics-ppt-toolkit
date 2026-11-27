@@ -178,9 +178,11 @@ function Measure-FormulaOmmlRenderBounds {
     # COM is the only authority: OMML stack height is renderer layout, not
     # derivable from the XML alone. TextBoundHeightPt = -1 marks a shape the
     # COM probe could not measure; callers must treat that as a failure.
-    # Activation and enumeration retry on transient COM failures: this runs
-    # right after other automation sessions released PowerPoint, where
-    # RPC_S_UNKNOWN_IF (0x800706B5) activation races are routine.
+    # Measures at UNWRAPPED width (shape widened to the slide gutter first,
+    # then restored) so narrow-box wrapping does not inflate the bounds, and
+    # records geometry + max run size for the fit passes. Read-only: the
+    # presentation is closed WITHOUT saving, so in-memory writes are
+    # discarded. Activation and enumeration retry on transient COM failures.
     param([string]$PptxPath)
     $fullPath = [System.IO.Path]::GetFullPath($PptxPath)
     $attempts = 0
@@ -195,15 +197,45 @@ function Measure-FormulaOmmlRenderBounds {
             }.GetNewClosure()
             $rows = New-Object System.Collections.Generic.List[object]
             foreach ($slide in @($presentation.Slides)) {
+                $slideW = [double]$presentation.PageSetup.SlideWidth
+                $slideH = [double]$presentation.PageSetup.SlideHeight
                 foreach ($shape in @($slide.Shapes)) {
                     if ([string]$shape.Name -notlike 'FormulaOmml*') { continue }
                     $boundHeight = -1.0
-                    try { $boundHeight = [double]$shape.TextFrame2.TextRange.BoundHeight } catch { $boundHeight = -1.0 }
+                    $boundWidth = -1.0
+                    $maxSz = 0.0
+                    $left = [double]$shape.Left
+                    $top = [double]$shape.Top
+                    $width = [double]$shape.Width
+                    $height = [double]$shape.Height
+                    try {
+                        # Unwrapped measurement: widen to the slide gutter,
+                        # measure, restore. In-memory only (never saved).
+                        $shape.Width = [single]($slideW - 40)
+                        $boundHeight = [double]$shape.TextFrame2.TextRange.BoundHeight
+                        $boundWidth = [double]$shape.TextFrame2.TextRange.BoundWidth
+                        foreach ($run in @($shape.TextFrame2.TextRange.Runs())) {
+                            $sz = 0.0
+                            if ([double]::TryParse([string]$run.Font.Size, [ref]$sz)) { if ($sz -gt $maxSz) { $maxSz = $sz } }
+                        }
+                        $shape.Width = [single]$width
+                    } catch {
+                        $boundHeight = -1.0
+                        $boundWidth = -1.0
+                        try { $shape.Width = [single]$width } catch { }
+                    }
                     $null = $rows.Add([pscustomobject]@{
                         Slide = [int]$slide.SlideIndex
                         Name = [string]$shape.Name
-                        BoxHeightPt = [double]$shape.Height
+                        BoxHeightPt = $height
+                        BoxWidthPt = $width
+                        LeftPt = $left
+                        TopPt = $top
                         TextBoundHeightPt = $boundHeight
+                        TextBoundWidthPt = $boundWidth
+                        MaxRunSizePt = $maxSz
+                        SlideWidthPt = $slideW
+                        SlideHeightPt = $slideH
                     })
                 }
             }
@@ -214,17 +246,18 @@ function Measure-FormulaOmmlRenderBounds {
             Write-Host ("[size-fit] COM attempt {0} failed transiently, retrying: {1}" -f $attempts, (Format-ComFailureDetails -ErrorRecord $_))
             Start-Sleep -Seconds (3 * $attempts)
         } finally {
-            # A transient Close/Quit rejection in this teardown window must
-            # not discard a successful measurement returned above; same wrap
-            # as the final-pdf teardown (the battle-verified pattern).
+            # Close WITHOUT saving: the widened-measure writes are in-memory
+            # measurement scaffolding and must be discarded. Quit is
+            # idle-guarded: COM activation attaches to the running POWERPNT
+            # process (single-instance), which may hold the USER'S OWN open
+            # decks — a blind Quit closed them (2026-11-06 user report).
             if ($null -ne $presentation) { try { $presentation.Close() } catch { } }
-            if ($null -ne $powerPoint) { try { $powerPoint.Quit() } catch { } }
+            Stop-PowerPointApplicationIfIdle -Application $powerPoint
             Release-ComObjectSafe $presentation
             Release-ComObjectSafe $powerPoint
         }
     }
 }
-
 function Repair-FormulaOmmlOverflowSizes {
     # One deterministic XML rewrite pass: scale every a:rPr sz inside each
     # overflowing FormulaOmml shape by fitted/base, so subscript runs keep
@@ -533,11 +566,18 @@ try {
         $script:outputPptxCreatedByRun = $true
         $fitRows = New-Object System.Collections.Generic.List[object]
         $sizeFitTolerancePt = 2.0
-        # Tracks whether the latest PowerPoint measurement saw no overflow.
-        # A repair round that cannot shrink anything (e.g. every overflowing
-        # shape is Unfittable below the 8pt floor) breaks the loop with the
-        # overflow still in place; the post-loop gate must fail the batch in
-        # that case instead of shipping clipped formulas (16.3 slide17).
+        # Two-pass display fit (2026-11-06/09 rework):
+        # Pass A (grow): PowerPoint measures each FormulaOmml at its judge
+        #   base size; the shape's own box grows to the natural unwrapped
+        #   layout, centered on the original box and clamped to the slide.
+        #   This pass is pure XML on the apply output — no COM save (a COM
+        #   save re-writes a14:m OMML into native+fallback duplicates).
+        # Two-pass display fit (2026-11-09 final form): the box-grow passes
+        # were reverted — growing into a packed page only moved collisions
+        # onto siblings (17.3 v16 s4/s17, 17.4 v21 s5). The proven font-shrink
+        # fit is the single authority: shrink to the OLE box so the formula
+        # keeps the author's footprint, with the 8pt floor and the loud
+        # Unfittable failure preserved.
         $measurementsClean = $false
         foreach ($iteration in 1..2) {
             $measurements = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
@@ -613,9 +653,15 @@ try {
             $presentation = $null
             try {
                 $powerPoint = New-PowerPointApplication
+                # No GetNewClosure(): it snapshots variables AT CAPTURE TIME, and
+                # $outputPptx is assigned in the enclosing Invoke-BatchStep action
+                # scope that this literal only reaches at invocation — the probe
+                # showed the snapshot is stale/null while a plain scriptblock's
+                # dynamic-scope lookup resolves the live value (:657 empty-path
+                # GetFullPath throw, v8 resume run).
                 $presentation = Invoke-WithComRetry -MaxRetries 3 -DelayMs 1200 -Action {
                     $powerPoint.Presentations.Open([System.IO.Path]::GetFullPath($outputPptx), $true, $false, $false)
-                }.GetNewClosure()
+                }
                 $pdfFullPath = [System.IO.Path]::GetFullPath($finalPdfPath)
                 $pdfExistedBeforeAttempt = Test-Path -LiteralPath $pdfFullPath -PathType Leaf
                 if ($pdfExistedBeforeAttempt) { throw "Final PDF target already exists; refusing to overwrite stale evidence: $pdfFullPath" }
@@ -626,7 +672,7 @@ try {
                 try {
                     Invoke-WithComRetry -MaxRetries 3 -DelayMs 1200 -Action {
                         $presentation.ExportAsFixedFormat($pdfFullPath, 2, 0, 0, 0, 0, 0, 0) | Out-Null
-                    }.GetNewClosure()
+                    }
                     $directExportOk = $true
                 } catch {
                     # 2026-11-04: the host's ExportAsFixedFormat COM binding
@@ -639,7 +685,7 @@ try {
                 if (-not $directExportOk) {
                     Invoke-WithComRetry -MaxRetries 3 -DelayMs 1200 -Action {
                         $presentation.SaveAs($pdfFullPath, 32) | Out-Null
-                    }.GetNewClosure()
+                    }
                 }
                 $pdfHeader = if (Test-Path -LiteralPath $pdfFullPath -PathType Leaf) { $bytes = [IO.File]::ReadAllBytes($pdfFullPath); if ($bytes.Length -ge 5) { [Text.Encoding]::ASCII.GetString($bytes, 0, 5) } else { '' } } else { '' }
                 if ($pdfHeader -cne '%PDF-') { throw "PowerPoint did not create a valid final PDF: $finalPdfPath" }

@@ -496,6 +496,13 @@
       "note": "电阻数值代入链；来源：17.3电阻的测量 OLE slide27（黑色；2026-11-05 自主授权批次晋升）。"
     },
     {
+      "name": "电阻数值代入链220V5A",
+      "sourcePattern": "^R=U/I=220V/5A=44Ω$",
+      "targetUnicodeMath": "R=U/I=220V/5A=44Ω",
+      "targetTex": "R=\\frac{U}{I}=\\frac{220V}{5A}=44\\Omega",
+      "note": "电阻数值代入链；来源：18.2电功率 OLE slide16（红色主式蓝色下标；2026-11-27 用户授权批次晋升，裁剪图+整页图证据）。"
+    },
+    {
       "name": "并联支路电流式",
       "sourcePattern": "^I_1=U_1/R_1$",
       "targetUnicodeMath": "I_1=U_1/R_1",
