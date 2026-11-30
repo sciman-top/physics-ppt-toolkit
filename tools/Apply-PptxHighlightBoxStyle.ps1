@@ -6,18 +6,19 @@
   Brings every yellow-family highlight box onto the configured highlight
   palette so conclusions, labels and media tags share one look:
 
-    conclusion boxes  fill -> colors.yellowFill   (#FFF2CC)
+    conclusion boxes  fill -> colors.yellowFill   (#FFFFCC)
     media tag chips   fill -> colors.videoYellow  (#FFD966)
     all of them       border -> colors.yellowBorder (#D6A300),
                       border weight -> STYLE.HIGHLIGHT.BOX_SHAPE.borderWeightPt,
                       corner -> rounded rectangle with
                       STYLE.HIGHLIGHT.BOX_SHAPE.cornerRadiusAdj.
 
-  A box joins the conclusion family when its solid fill is the legacy pale
-  yellow (#FFFFCC), the configured yellowFill, or plain white while already
-  carrying a legacy orange/red border (white boxes without any border are
-  plain text and stay untouched).  The media-tag family covers the amber
-  (#FFDB93) video chips.
+  A box joins the conclusion family when its solid fill is pale yellow
+  (#FFFFCC, since 2026-11-30 also the configured yellowFill target itself;
+  older #FFF2CC decks are migrated by changing the config), bright pure
+  yellow (#FFFF00), or plain white while already carrying a legacy
+  orange/red border (white boxes without any border are plain text and stay
+  untouched).  The media-tag family covers the amber (#FFDB93) video chips.
 
   Text content, shape position/size, animation and pictures/OLE objects are
   never modified; grouped shapes are skipped by default and only counted.
@@ -100,6 +101,9 @@ $script:MsoShapeRoundedRectangle = 5
 $rgbConclusionFill = Convert-HexToRgbLong ([string]$config.colors.yellowFill)
 $rgbChipFill = Convert-HexToRgbLong ([string]$config.colors.videoYellow)
 $rgbBorder = Convert-HexToRgbLong ([string]$config.colors.yellowBorder)
+# Legacy pale yellow equals the configured yellowFill target since the
+# 2026-11-30 palette change (#FFF2CC -> #FFFFCC); keeping the constant makes
+# pre-change decks classify identically and re-runs stay idempotent.
 $rgbLegacyYellow = Convert-HexToRgbLong '#FFFFCC'
 $rgbBrightYellow = Convert-HexToRgbLong '#FFFF00'
 $rgbChipAmber = Convert-HexToRgbLong '#FFDB93'

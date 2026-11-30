@@ -1,4 +1,4 @@
-# 初中物理 PPT 统一排版规范方案
+﻿# 初中物理 PPT 统一排版规范方案
 
 版本：v1.0  
 适用环境：Windows + Microsoft PowerPoint / Microsoft Office  
@@ -181,7 +181,7 @@ Cambria Math
 | 重点红 | `#C00000` |
 | 公式蓝 | `#004C99` 或 `#1F4E79` |
 | 实验绿 | `#006B3C` |
-| 淡黄底 | `#FFF2CC` |
+| 淡黄底 | `#FFFFCC` |
 | 黄底边框 | `#D6A300` 或 `#C9A227` |
 | 浅蓝底 | `#D9EAF7` |
 | 浅灰底 | `#F2F2F2` |
@@ -217,7 +217,7 @@ Cambria Math
 用于本页最重要结论、易错提醒、必须记忆内容。
 
 ```text
-背景：#FFF2CC
+背景：#FFFFCC
 文字：#000000
 关键词：#C00000，加粗
 边框：#D6A300 或 #C9A227
@@ -470,7 +470,7 @@ PPT 母版 + VBA / PowerShell COM
 重点红：#C00000
 公式蓝：#004C99
 实验绿：#006B3C
-淡黄底：#FFF2CC
+淡黄底：#FFFFCC
 黄底边框：#D6A300
 浅蓝底：#D9EAF7
 视频页文字：#FFFFFF

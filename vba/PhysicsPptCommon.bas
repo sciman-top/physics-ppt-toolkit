@@ -41,7 +41,7 @@ Public Const SIZE_MINIMUM As Single = 24
 ' --- Color Constants (VBA Long = R + G*256 + B*65536) ---
 Public Const COLOR_WHITE As Long = 16777215   ' RGB(255, 255, 255) = colors.white   #FFFFFF
 Public Const COLOR_BODY As Long = 0           ' RGB(0, 0, 0)       = colors.body    #000000
-Public Const COLOR_YELLOW_FILL As Long = 13431551   ' RGB(255, 242, 204) = colors.yellowFill  #FFF2CC
+Public Const COLOR_YELLOW_FILL As Long = 13434879   ' RGB(255, 255, 204) = colors.yellowFill  #FFFFCC
 Public Const COLOR_YELLOW_BORDER As Long = 41942    ' RGB(214, 163, 0)   = colors.yellowBorder #D6A300
 
 ' Table cell styling diverges from the PowerShell mainline, which is report-only
