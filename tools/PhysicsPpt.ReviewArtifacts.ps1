@@ -330,8 +330,13 @@ function Export-SourcePageImages {
         $pp = Invoke-WithComRetry -Action { New-PowerPointApplication }.GetNewClosure()
         # A null collections reference would fail every deck's Open below, so
         # this read gets the same retry treatment as the start above instead
-        # of a swallow-to-null catch.
-        $presentations = Invoke-WithComRetry -Action { $pp.Presentations }.GetNewClosure()
+        # of a swallow-to-null catch. The comma preserves the COM collection
+        # identity through the retry wrapper: `& $Action` unrolls an enumerable
+        # COM Presentations collection into a 0-based object[] — an empty
+        # collection becomes @() so every .Open below dies with a missing
+        # method, and a non-empty one mis-routes member lookup. Same family as
+        # the 2026-11-05 highlight-box Shapes fix (17.1 v4).
+        $presentations = Invoke-WithComRetry -Action { , $pp.Presentations }.GetNewClosure()
         foreach ($file in $Files) {
             $identity = $IdentityMap[$file.FullName]
             $imageDir = Join-Path $sourceImageRoot $identity.safeStem

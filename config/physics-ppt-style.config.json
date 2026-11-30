@@ -373,7 +373,7 @@
       "name": "质量代入链2g",
       "sourcePattern": "^m=2g=2×10⁻³kg$",
       "targetUnicodeMath": "m=2g=2×10^(-3)kg",
-      "targetTex": "m=2g=2\\times10^{-3}\\text{kg}",
+      "targetTex": "m=2\\text{g}=2\\times10^{-3}\\text{kg}",
       "note": "质量单位变换单位代入链；来源：13.3 v17 遗留 OLE 清单 idx8（slide13 裁剪图，judge 定稿）。"
     },
     {
@@ -450,56 +450,56 @@
       "name": "实际电流代入链",
       "sourcePattern": "^I实=U实/R=110V/55Ω=2A$",
       "targetUnicodeMath": "I_实=U_实/R=110V/55Ω=2A",
-      "targetTex": "I_{\\text{实}}=\\frac{U_{\\text{实}}}{R}=\\frac{110V}{55\\Omega}=2A",
+      "targetTex": "I_{\\text{实}}=\\frac{U_{\\text{实}}}{R}=\\frac{110\\text{V}}{55\\Omega}=2\\text{A}",
       "note": "实际电流数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
     },
     {
       "name": "实际电功率代入链",
       "sourcePattern": "^P实=U实I实=110V×2A=220W$",
       "targetUnicodeMath": "P_实=U_实I_实=110V×2A=220W",
-      "targetTex": "P_{\\text{实}}=U_{\\text{实}}I_{\\text{实}}=110V\\times2A=220W",
+      "targetTex": "P_{\\text{实}}=U_{\\text{实}}I_{\\text{实}}=110\\text{V}\\times2\\text{A}=220\\text{W}",
       "note": "实际电功率数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
     },
     {
       "name": "额定电流代入链",
       "sourcePattern": "^I额=P额/U额=880W/220V=4A$",
       "targetUnicodeMath": "I_额=P_额/U_额=880W/220V=4A",
-      "targetTex": "I_{\\text{额}}=\\frac{P_{\\text{额}}}{U_{\\text{额}}}=\\frac{880W}{220V}=4A",
+      "targetTex": "I_{\\text{额}}=\\frac{P_{\\text{额}}}{U_{\\text{额}}}=\\frac{880\\text{W}}{220\\text{V}}=4\\text{A}",
       "note": "额定电流数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
     },
     {
       "name": "额定电阻代入链",
       "sourcePattern": "^R=U额/I额=220V/4A=55Ω$",
       "targetUnicodeMath": "R=U_额/I_额=220V/4A=55Ω",
-      "targetTex": "R=\\frac{U_{\\text{额}}}{I_{\\text{额}}}=\\frac{220V}{4A}=55\\Omega",
+      "targetTex": "R=\\frac{U_{\\text{额}}}{I_{\\text{额}}}=\\frac{220\\text{V}}{4\\text{A}}=55\\Omega",
       "note": "额定电阻数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
     },
     {
       "name": "电阻数值代入链6V0.3A",
       "sourcePattern": "^R=U/I=6V/0\\.3A=20Ω$",
       "targetUnicodeMath": "R=U/I=6V/0.3A=20Ω",
-      "targetTex": "R=\\frac{U}{I}=\\frac{6V}{0.3A}=20\\Omega",
+      "targetTex": "R=\\frac{U}{I}=\\frac{6\\text{V}}{0.3\\text{A}}=20\\Omega",
       "note": "电阻数值代入链；来源：16.3电阻、欧姆定律 Picture slide20（用户确认晋升，公式位图转原生）。"
     },
     {
       "name": "电阻数值代入链2.4V0.4A",
       "sourcePattern": "^R=U/I=2\\.4V/0\\.4A=6Ω$",
       "targetUnicodeMath": "R=U/I=2.4V/0.4A=6Ω",
-      "targetTex": "R=\\frac{U}{I}=\\frac{2.4V}{0.4A}=6\\Omega",
+      "targetTex": "R=\\frac{U}{I}=\\frac{2.4\\text{V}}{0.4\\text{A}}=6\\Omega",
       "note": "电阻数值代入链；来源：17.3电阻的测量 OLE slide17（红色；2026-11-05 自主授权批次晋升，裁剪图+整页图证据，独立判官定稿）。"
     },
     {
       "name": "电阻数值代入链0.0165V0.3A",
       "sourcePattern": "^R=U/I=0\\.0165V/0\\.3A=0\\.055Ω$",
       "targetUnicodeMath": "R=U/I=0.0165V/0.3A=0.055Ω",
-      "targetTex": "R=\\frac{U}{I}=\\frac{0.0165V}{0.3A}=0.055\\Omega",
+      "targetTex": "R=\\frac{U}{I}=\\frac{0.0165\\text{V}}{0.3\\text{A}}=0.055\\Omega",
       "note": "电阻数值代入链；来源：17.3电阻的测量 OLE slide27（黑色；2026-11-05 自主授权批次晋升）。"
     },
     {
       "name": "电阻数值代入链220V5A",
       "sourcePattern": "^R=U/I=220V/5A=44Ω$",
       "targetUnicodeMath": "R=U/I=220V/5A=44Ω",
-      "targetTex": "R=\\frac{U}{I}=\\frac{220V}{5A}=44\\Omega",
+      "targetTex": "R=\\frac{U}{I}=\\frac{220\\text{V}}{5\\text{A}}=44\\Omega",
       "note": "电阻数值代入链；来源：18.2电功率 OLE slide16（红色主式蓝色下标；2026-11-27 用户授权批次晋升，裁剪图+整页图证据）。"
     },
     {
@@ -548,14 +548,14 @@
       "name": "电阻数值代入链3V0.49A",
       "sourcePattern": "^U/I=3V/0\\.49A=6\\.1Ω$",
       "targetUnicodeMath": "U/I=3V/0.49A=6.1Ω",
-      "targetTex": "\\frac{U}{I}=\\frac{3V}{0.49A}=6.1\\Omega",
+      "targetTex": "\\frac{U}{I}=\\frac{3\\text{V}}{0.49\\text{A}}=6.1\\Omega",
       "note": "电阻数值代入链；来源：17.4欧姆定律应用 OLE slide13（本体不含 R=——R= 为相邻独立红色小形状 sh6；红 U/I 分式+黑结果，AccentTokens 双色保留；2026-11-05 用户验收要求转原生）。"
     },
     {
       "name": "电阻数值代入链3V0.24A",
       "sourcePattern": "^U/I=3V/0\\.24A=12\\.5Ω$",
       "targetUnicodeMath": "U/I=3V/0.24A=12.5Ω",
-      "targetTex": "\\frac{U}{I}=\\frac{3V}{0.24A}=12.5\\Omega",
+      "targetTex": "\\frac{U}{I}=\\frac{3\\text{V}}{0.24\\text{A}}=12.5\\Omega",
       "note": "电阻数值代入链；来源：17.4欧姆定律应用 OLE slide5（红 U/I 分式+黑结果，AccentTokens 双色保留；2026-11-05 用户验收要求转原生）。"
     },
     {
@@ -590,21 +590,21 @@
       "name": "光电效率式",
       "sourcePattern": "^光能/电能≈10%$",
       "targetUnicodeMath": "光能/电能≈10%",
-      "targetTex": "\\frac{光能}{电能}≈10\\%",
+      "targetTex": "\\frac{\\text{光能}}{\\text{电能}}≈10\\%",
       "note": "光电转换效率分式；来源：17.3电阻的测量 OLE slide14（黑色；2026-11-05 统一转原生口径）。"
     },
     {
       "name": "电流数值代入式0.3A",
       "sourcePattern": "^I=0\\.3A$",
       "targetUnicodeMath": "I=0.3A",
-      "targetTex": "I=0.3A",
+      "targetTex": "I=0.3\\text{A}",
       "note": "电流数值代入式；来源：15.4电流的测量 OLE slide5（黑色斜体）。"
     },
     {
       "name": "电压数值代入式1.5V",
       "sourcePattern": "^U=1\\.5V$",
       "targetUnicodeMath": "U=1.5V",
-      "targetTex": "U=1.5V",
+      "targetTex": "U=1.5\\text{V}",
       "note": "电压数值代入式；来源：16.1电压 OLE slide8（黑色斜体，标题区）。"
     }
   ],

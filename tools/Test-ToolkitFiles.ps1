@@ -42,6 +42,7 @@ $required = @(
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
     'config\physics-ppt-style.config.json',
+    'config\physics-symbols.json',
     'tools\Normalize-PhysicsPpt.ps1',
     'tools\Export-FormulaOmmlCandidates.ps1',
     'tools\PhysicsPpt.Formula.ps1',
@@ -525,6 +526,30 @@ foreach ($rule in $formulaWhitelist) {
     if ($renderThrew -or $null -eq $ommlFragment -or $ommlFragment.OuterXml -notmatch ':oMath') {
         throw ("Config formulaWhitelist targetUnicodeMath is not renderable by the canonical parser: {0} => {1}" -f $rule.name, $rule.targetUnicodeMath)
     }
+    # GB/T 3102 static gate: physics units in targetTex must be wrapped in
+    # \text{} or \mathrm{} so Pandoc/OMML never renders units in italic, and
+    # Celsius symbols must never contain an internal space ("° C").
+    $texVal = [string]$rule.targetTex
+    if ($texVal -match '°\s+C' -or [string]$rule.targetUnicodeMath -match '°\s+C') {
+        throw ("Config formulaWhitelist contains forbidden space inside Celsius symbol: {0}" -f $rule.name)
+    }
+    $texStripped = [regex]::Replace($texVal, '\\(?:text|mathrm)\{[^}]*\}', '')
+    if ($texStripped -cmatch '(?<!\\)\d+(?:\.\d+)?(?:kg|kW|kV|mV|mA|kJ|MJ|Pa|kPa|Hz|V|A|W|J|N|g)(?![A-Za-z])') {
+        throw ("Config formulaWhitelist targetTex has bare (italic) physics unit '{0}' in '{1}': wrap units with \text{{}} or \mathrm{{}}." -f $Matches[0], $rule.name)
+    }
+}
+
+# Validate physics-symbols.json (GB/T 3102 machine-readable source of truth).
+$symbolsConfigPath = Join-Path $root 'config\physics-symbols.json'
+$symbolsConfig = Get-Content -LiteralPath $symbolsConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([int]$symbolsConfig.schemaVersion -ne 1) {
+    throw "Unsupported physics-symbols.json schemaVersion: $($symbolsConfig.schemaVersion)"
+}
+foreach ($symSec in @('italicRequired', 'uprightRequired', 'formattingRules')) {
+    if ($null -eq $symbolsConfig.$symSec) { throw "physics-symbols.json missing section: $symSec" }
+}
+if (-not [bool]$symbolsConfig.formattingRules.forbidSpaceInsideCelsius) {
+    throw 'physics-symbols.json must keep formattingRules.forbidSpaceInsideCelsius = true.'
 }
 
 # Strong layout constraint for reports/: the root may only contain versioned
@@ -1656,6 +1681,150 @@ if ([double](Get-OmmlFormulaFitSizePt -CurrentSizePt 53 -TextBoundHeightPt 118.7
 if ($null -ne (Get-OmmlFormulaFitSizePt -CurrentSizePt 68 -TextBoundHeightPt 152.2 -BoxHeightPt 200.0)) { throw 'OMML size-fit probe: a fitting stack must not be shrunk.' }
 if ($null -ne (Get-OmmlFormulaFitSizePt -CurrentSizePt 9 -TextBoundHeightPt 100.0 -BoxHeightPt 20.0)) { throw 'OMML size-fit probe: a below-8pt fitted size must be rejected.' }
 if ($null -ne (Get-OmmlFormulaFitSizePt -CurrentSizePt 0 -TextBoundHeightPt 100.0 -BoxHeightPt 96.0)) { throw 'OMML size-fit probe: an unknown current size must be rejected.' }
+
+# Inline-vs-fraction size guards: the 18.2 v8 batch shipped six fraction-free
+# formulas at ~0.47x the glyph-derived size (W=Pt/UI/P=UI at 18-19pt for ~36pt
+# originals) because the draft applied the fraction stack ratio (2.24x) to
+# inline runs, whose cap glyphs are only ~0.66x the base size. Both deciders
+# and the collision planner are IEX'd from Common's AST into THIS scope; they
+# must stay pure for that to be safe.
+$commonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\PhysicsPpt.Common.ps1'), [ref]$null, [ref]$null)
+foreach ($guardFnName in @('Test-FormulaOmmlFragmentHasFraction', 'Get-FormulaOmmlInlineCalibrationSizePt', 'Test-FormulaOleMappingSizePlausible', 'Get-FormulaOmmlInkRect', 'Get-FormulaOmmlCollisionPlan')) {
+    $guardFnAst = $commonAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $guardFnName }, $true) | Select-Object -First 1
+    if ($null -eq $guardFnAst) { throw "Formula guard function not found in Common for the behavioral probe: $guardFnName" }
+    Invoke-Expression $guardFnAst.Extent.Text
+}
+$fractionProbeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("gate-fragment-probe-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $fractionProbeDir | Out-Null
+try {
+    $fractionProbePath = Join-Path $fractionProbeDir 'fraction.omml.xml'
+    [System.IO.File]::WriteAllText($fractionProbePath, '<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:oMath><m:f><m:num><m:r><m:t>W</m:t></m:r></m:num><m:den><m:r><m:t>t</m:t></m:r></m:den></m:f></m:oMath></m:oMathPara>')
+    if (-not (Test-FormulaOmmlFragmentHasFraction -FragmentPath $fractionProbePath)) { throw 'Fraction probe: an m:f fragment must be detected as a fraction.' }
+    $inlineProbePath = Join-Path $fractionProbeDir 'inline.omml.xml'
+    [System.IO.File]::WriteAllText($inlineProbePath, '<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:oMath><m:r><m:t>W=Pt</m:t></m:r></m:oMath></m:oMathPara>')
+    if (Test-FormulaOmmlFragmentHasFraction -FragmentPath $inlineProbePath) { throw 'Fraction probe: a plain-run fragment must not be detected as a fraction.' }
+    $missingProbeThrow = $false
+    try { Test-FormulaOmmlFragmentHasFraction -FragmentPath (Join-Path $fractionProbeDir 'missing.omml.xml') } catch { $missingProbeThrow = $true }
+    if (-not $missingProbeThrow) { throw 'Fraction probe: a missing fragment file must fail loudly.' }
+} finally {
+    Remove-Item -LiteralPath $fractionProbeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+$inlineProbe = Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt 18 -SuggestedSizePt 25 -BoxHeightPt 41.88
+if ([double]$inlineProbe -ne 34.5) { throw "Inline calibration probe: the 18.2 v8 'UI' case (mapped 18, glyphs 25, box 41.88) must calibrate to 34.5pt, got $inlineProbe." }
+if ([double](Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt 19 -SuggestedSizePt 26 -BoxHeightPt 43.43) -ne 36.0) { throw 'Inline calibration probe: the W=Pt case must calibrate to 36pt.' }
+if ($null -ne (Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt 42 -SuggestedSizePt 27.7 -BoxHeightPt 96.0)) { throw 'Inline calibration probe: a mapped size within 1pt of calibration must be kept.' }
+if ($null -ne (Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt 18 -SuggestedSizePt 25 -BoxHeightPt 9.0)) { throw 'Inline calibration probe: a below-8pt box-bound calibration must be rejected.' }
+if ($null -ne (Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt 0 -SuggestedSizePt 25 -BoxHeightPt 41.88)) { throw 'Inline calibration probe: an unknown mapped size must be rejected.' }
+if (-not (Test-FormulaOleMappingSizePlausible -MappedSizePt 42 -SuggestedSizePt 94.36 -HasFraction $true).Plausible) { throw 'Mapping size gate probe: a fraction row at suggested/2.24 must pass.' }
+if ((Test-FormulaOleMappingSizePlausible -MappedSizePt 20 -SuggestedSizePt 94.36 -HasFraction $true).Plausible) { throw 'Mapping size gate probe: a fraction row at half the expected size must be rejected.' }
+if ((Test-FormulaOleMappingSizePlausible -MappedSizePt 18 -SuggestedSizePt 25 -HasFraction $false).Plausible) { throw 'Mapping size gate probe: the 18.2 v8 halving class (inline 18pt vs glyph 25pt) must be rejected.' }
+if (-not (Test-FormulaOleMappingSizePlausible -MappedSizePt 34.5 -SuggestedSizePt 25 -HasFraction $false).Plausible) { throw 'Mapping size gate probe: a glyph-anchored inline row must pass.' }
+if ((Test-FormulaOleMappingSizePlausible -MappedSizePt 60 -SuggestedSizePt 25 -HasFraction $false).Plausible) { throw 'Mapping size gate probe: an oversized inline row must be rejected.' }
+if ((Test-FormulaOleMappingSizePlausible -MappedSizePt 0 -SuggestedSizePt 25 -HasFraction $true).Plausible) { throw 'Mapping size gate probe: an unknown mapped size must be rejected.' }
+$planM15A = [pscustomobject]@{ Slide = 15; Name = 'FormulaOmml 电功率定义代入段'; LeftPt = 342.0; TopPt = 70.0; BoxWidthPt = 144.0; BoxHeightPt = 96.0; TextBoundWidthPt = 141.0; TextBoundHeightPt = 94.36; MaxRunSizePt = 42.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planM15B = [pscustomobject]@{ Slide = 15; Name = 'FormulaOmml 电功率代换代入段'; LeftPt = 482.0; TopPt = 70.0; BoxWidthPt = 96.0; BoxHeightPt = 96.0; TextBoundWidthPt = 96.0; TextBoundHeightPt = 94.36; MaxRunSizePt = 42.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblings15 = @(
+    [pscustomobject]@{ Slide = 15; Name = 'FormulaOmml 电功率定义代入段'; Left = 342.0; Top = 70.0; Width = 144.0; Height = 96.0; IsFormulaShape = $true; HasText = $true },
+    [pscustomobject]@{ Slide = 15; Name = 'FormulaOmml 电功率代换代入段'; Left = 482.0; Top = 70.0; Width = 96.0; Height = 96.0; IsFormulaShape = $true; HasText = $true }
+)
+$plan15 = Get-FormulaOmmlCollisionPlan -Measurements @($planM15A, $planM15B) -SiblingRects $planSiblings15 -SlideWidthPt 960.0 -SlideHeightPt 540.0
+if (@($plan15).Count -ne 1) { throw "Collision plan probe: the 18.2 s15 frame overlap must yield exactly one yielding-side row, got $(@($plan15).Count)." }
+if ([string]$plan15[0].Shape -ne 'FormulaOmml 电功率代换代入段' -or [string]$plan15[0].Action -ne 'ShiftX') { throw "Collision plan probe: the right-hand frame must be the one shifted, got $($plan15[0].Shape) / $($plan15[0].Action)." }
+if ([double]$plan15[0].ShiftXPt -lt 4.0 -or [double]$plan15[0].ShiftXPt -gt 6.0) { throw "Collision plan probe: the s15 shift must clear the 4pt ink overlap, got $($plan15[0].ShiftXPt)pt." }
+$planM37 = [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 额定电流代入链'; LeftPt = 177.0; TopPt = 143.0; BoxWidthPt = 307.0; BoxHeightPt = 95.0; TextBoundWidthPt = 307.0; TextBoundHeightPt = 95.0; MaxRunSizePt = 37.5; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblings37 = @(
+    [pscustomobject]@{ Slide = 37; Name = '解:'; Left = 128.0; Top = 166.0; Width = 63.0; Height = 40.0; IsFormulaShape = $false; HasText = $true },
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 额定电流代入链'; Left = 177.0; Top = 143.0; Width = 307.0; Height = 95.0; IsFormulaShape = $true; HasText = $true }
+)
+$plan37 = Get-FormulaOmmlCollisionPlan -Measurements @($planM37) -SiblingRects $planSiblings37 -SlideWidthPt 960.0 -SlideHeightPt 540.0
+if (@($plan37).Count -ne 0) { throw 'Collision plan probe: OLE-batch mode blocks only formula-vs-formula pairs — the s37 解: author rect is judge information, never a blocker.' }
+$planM24 = [pscustomobject]@{ Slide = 24; Name = 'R 行'; LeftPt = 516.0; TopPt = 124.5; BoxWidthPt = 173.0; BoxHeightPt = 41.0; TextBoundWidthPt = 160.0; TextBoundHeightPt = 36.0; MaxRunSizePt = 30.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblings24 = @(
+    [pscustomobject]@{ Slide = 24; Name = 'P 行'; Left = 516.0; Top = 159.4; Width = 167.0; Height = 41.0; IsFormulaShape = $false; HasText = $true },
+    [pscustomobject]@{ Slide = 24; Name = '组合 33'; Left = 540.0; Top = 138.0; Width = 29.0; Height = 36.0; IsFormulaShape = $false; HasText = $false }
+)
+$plan24 = Get-FormulaOmmlCollisionPlan -Measurements @($planM24) -SiblingRects $planSiblings24 -SlideWidthPt 960.0 -SlideHeightPt 540.0 -ShrinkOnly -InkAnchoredLeft
+if (@($plan24).Count -ne 0) { throw 'Collision plan probe: a Y-bound ink overhang must stay at the accepted v7 footprint (no shrink), got a shrink row.' }
+# Chip class (18.2 s37): X-bound ink width growth into the author's 55Ω answer
+# box is the real whitelist defect and must shrink.
+$planMChip = [pscustomobject]@{ Slide = 37; Name = 'R= 芯片'; LeftPt = 531.0; TopPt = 203.0; BoxWidthPt = 81.0; BoxHeightPt = 40.0; TextBoundWidthPt = 70.0; TextBoundHeightPt = 36.0; MaxRunSizePt = 36.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblingsChip = @(
+    [pscustomobject]@{ Slide = 37; Name = '55Ω'; Left = 585.0; Top = 206.0; Width = 60.0; Height = 36.0; IsFormulaShape = $false; HasText = $true }
+)
+$planChip = Get-FormulaOmmlCollisionPlan -Measurements @($planMChip) -SiblingRects $planSiblingsChip -SlideWidthPt 960.0 -SlideHeightPt 540.0 -ShrinkOnly -InkAnchoredLeft
+if (@($planChip).Count -ne 1 -or [string]$planChip[0].Action -ne 'Shrink' -or [string]$planChip[0].Neighbor -ne '55Ω') { throw 'Collision plan probe: the X-bound chip width growth must shrink.' }
+if ([double]$planChip[0].NewSizePt -ne 26.0) { throw "Collision plan probe: the chip shrink must size 26pt (36pt scaled to clear the 16pt width overlap), got $($planChip[0].NewSizePt)." }
+# Markup-overlay exemption: an author ✗/underline/picture with no text sits ON
+# the formula by intent (18.2 s27 marks R=R1+R2 wrong for parallel); shrink
+# mode must never treat it as a blocker.
+$planM27 = [pscustomobject]@{ Slide = 27; Name = 'R 行'; LeftPt = 516.0; TopPt = 134.0; BoxWidthPt = 173.0; BoxHeightPt = 41.0; TextBoundWidthPt = 170.0; TextBoundHeightPt = 36.0; MaxRunSizePt = 30.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblings27 = @(
+    [pscustomobject]@{ Slide = 27; Name = '组合 33'; Left = 540.0; Top = 138.0; Width = 29.0; Height = 36.0; IsFormulaShape = $false; HasText = $false }
+)
+$plan27 = Get-FormulaOmmlCollisionPlan -Measurements @($planM27) -SiblingRects $planSiblings27 -SlideWidthPt 960.0 -SlideHeightPt 540.0 -ShrinkOnly -InkAnchoredLeft
+if (@($plan27).Count -ne 0) { throw 'Collision plan probe: a text-free author markup overlay must never be a shrink blocker.' }
+# Composed-column exemption: the s37 solution chains were stacked by the
+# author with x-interleaved OLE inks; the native render's few pt of vertical
+# bleed between rows is the accepted v8 footprint (judge-passed), never a
+# blocker. Only an X-merge TRANSITION (OLE inks x-separated, native merged)
+# blocks — the s15 probe above locks that side.
+$planMChainA = [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链A'; LeftPt = 177.3; TopPt = 143.3; BoxWidthPt = 306.9; BoxHeightPt = 95.2; TextBoundWidthPt = 443.7; TextBoundHeightPt = 95.0; MaxRunSizePt = 37.5; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planMChainB = [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链B'; LeftPt = 192.5; TopPt = 233.5; BoxWidthPt = 301.8; BoxHeightPt = 94.6; TextBoundWidthPt = 435.7; TextBoundHeightPt = 94.6; MaxRunSizePt = 37.5; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planPriorChains = @(
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链A'; Rect = [pscustomobject]@{ Left = 181.8; Top = 152.3; Width = 294.9; Height = 79.5 } },
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链B'; Rect = [pscustomobject]@{ Left = 197.5; Top = 242.3; Width = 291.0; Height = 79.4 } }
+)
+$planChains = Get-FormulaOmmlCollisionPlan -Measurements @($planMChainA, $planMChainB) -SiblingRects @(
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链A'; Left = 177.3; Top = 143.3; Width = 306.9; Height = 95.2; IsFormulaShape = $true; HasText = $true },
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 链B'; Left = 192.5; Top = 233.5; Width = 301.8; Height = 94.6; IsFormulaShape = $true; HasText = $true }
+) -SlideWidthPt 960.0 -SlideHeightPt 540.0 -PriorInkRects $planPriorChains
+if (@($planChains).Count -ne 0) { throw "Collision plan probe: the composed x-interleaved chain rows must stay at the accepted footprint, got $(@($planChains).Count) row(s)." }
+# Prior-ink attribution probes: composed authors (the CJK label inside the
+# 18.2 s4 definition-fraction footprint) are exempt when the conversion did
+# not push ink deeper than the OLE already was; deeper intrusions (the s37
+# 解: case, where the native fraction crept 4.8pt further into the label's
+# rect) are flagged.
+$planMLabel = [pscustomobject]@{ Slide = 4; Name = 'FormulaOmml 功率'; LeftPt = 298.0; TopPt = 68.0; BoxWidthPt = 127.0; BoxHeightPt = 104.0; TextBoundWidthPt = 90.0; TextBoundHeightPt = 103.0; MaxRunSizePt = 46.0; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblingsLabel = @(
+    [pscustomobject]@{ Slide = 4; Name = '电功'; Left = 418.0; Top = 71.0; Width = 85.0; Height = 46.0; IsFormulaShape = $false; HasText = $true }
+)
+$planPriorLabel = @(
+    [pscustomobject]@{ Slide = 4; Name = 'FormulaOmml 功率'; Rect = [pscustomobject]@{ Left = 305.2; Top = 81.7; Width = 112.2; Height = 80.9 } }
+)
+$planLabel = Get-FormulaOmmlCollisionPlan -Measurements @($planMLabel) -SiblingRects $planSiblingsLabel -SlideWidthPt 960.0 -SlideHeightPt 540.0 -PriorInkRects $planPriorLabel
+if (@($planLabel).Count -ne 0) { throw "Collision plan probe: a composed label (no deeper than the OLE ink) must be exempt, got $(@($planLabel).Count) row(s)." }
+$planMDeep = [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 额定电流代入链'; LeftPt = 177.0; TopPt = 143.0; BoxWidthPt = 307.0; BoxHeightPt = 95.0; TextBoundWidthPt = 307.0; TextBoundHeightPt = 95.0; MaxRunSizePt = 37.5; SlideWidthPt = 960.0; SlideHeightPt = 540.0 }
+$planSiblingsDeep = @(
+    [pscustomobject]@{ Slide = 37; Name = '解:'; Left = 128.0; Top = 166.0; Width = 63.0; Height = 40.0; IsFormulaShape = $false; HasText = $true }
+)
+$planPriorDeep = @(
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 额定电流代入链'; Rect = [pscustomobject]@{ Left = 181.8; Top = 152.3; Width = 294.9; Height = 79.5 } }
+)
+$planDeep = Get-FormulaOmmlCollisionPlan -Measurements @($planMDeep) -SiblingRects $planSiblingsDeep -SlideWidthPt 960.0 -SlideHeightPt 540.0 -PriorInkRects $planPriorDeep
+if (@($planDeep).Count -ne 0) { throw 'Collision plan probe: OLE-batch mode must not block on author rect overlaps — the 解: depth-delta case is judge information, never an automatic shrink.' }
+$planPriorComposed = @(
+    [pscustomobject]@{ Slide = 37; Name = 'FormulaOmml 额定电流代入链'; Rect = [pscustomobject]@{ Left = 160.0; Top = 160.0; Width = 310.0; Height = 75.0 } }
+)
+$planComposed = Get-FormulaOmmlCollisionPlan -Measurements @($planMDeep) -SiblingRects $planSiblingsDeep -SlideWidthPt 960.0 -SlideHeightPt 540.0 -PriorInkRects $planPriorComposed
+if (@($planComposed).Count -ne 0) { throw 'Collision plan probe: ink already inside the sibling in the OLE state must stay exempt.' }
+$planClean = Get-FormulaOmmlCollisionPlan -Measurements @($planM37) -SiblingRects @() -SlideWidthPt 960.0 -SlideHeightPt 540.0
+if (@($planClean).Count -ne 0) { throw 'Collision plan probe: clean measurements must plan nothing.' }
+
+# Wiring probes: the batch must run the size gate, the inline calibration and
+# the collision guard; the workflow formula stage must run the shrink-only
+# whitelist ink guard. Deleting any wiring must turn the gate red.
+$batchWiringText = Get-Content (Join-Path $root 'tools\Invoke-FormulaOleBatch.ps1') -Raw
+foreach ($needle in @("'mapping-size-gate'", "'collision-guard'", 'Get-FormulaOmmlInlineCalibrationSizePt', 'Test-FormulaOleMappingSizePlausible', 'Repair-FormulaOmmlShapeGeometry', 'Get-FormulaSlideSiblingRects', 'Get-OleFallbackInkRects')) {
+    if ($batchWiringText -notlike "*$needle*") { throw "OLE batch wiring probe: '$needle' missing from Invoke-FormulaOleBatch.ps1." }
+}
+$workflowWiringText = Get-Content (Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1') -Raw
+foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', 'formula-omml-ink-guard.csv', 'inkGuardStatus', 'shapeId=')) {
+    if ($workflowWiringText -notlike "*$needle*") { throw "Workflow ink-guard wiring probe: '$needle' missing from Invoke-PhysicsPptWorkflow.ps1." }
+}
+$whitelistApplierText = Get-Content (Join-Path $root 'tools\Apply-FormulaOmmlWhitelist.ps1') -Raw
+foreach ($needle in @('shapeId={0}', 'FormulaOmmlInserted')) {
+    if ($whitelistApplierText -notlike "*$needle*") { throw "Whitelist applier wiring probe: '$needle' missing from Apply-FormulaOmmlWhitelist.ps1." }
+}
 
 # Geometry-restore lock probe: retry gating must classify lock conflicts by
 # HRESULT (0x80070020/21) with the bilingual phrases as fallback — the 5.1

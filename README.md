@@ -141,7 +141,8 @@ pwsh -NoProfile -File tools\Test-PhysicsPptPlayback.ps1 `
 .\tools\Invoke-PhysicsPptWorkflow.ps1 -InputPath "D:\课件\原始PPT" -Recurse -Mode NormalizeAndPdf -FullChain -IncludeReviewArtifacts -IncludeVisualAudit -ApplyVisualAuditFixes -ApplyFormulaOmmlWhitelist -FormulaOmmlVisualAudit
 
 # 可选防误触模式：仅在明确需要时关闭鼠标单击换片
-.\tools\Invoke-PhysicsPptWorkflow.ps1 -InputPath "D:\课件\原始PPT" -Recurse -Mode NormalizeAndPdf -DisableAdvanceOnClick
+# 默认防误触模式：全链及规范化已默认关闭所有页面鼠标单击换片；若需保留原单击换片可传 -KeepAdvanceOnClick
+.\tools\Invoke-PhysicsPptWorkflow.ps1 -InputPath "D:\课件\原始PPT" -Recurse -Mode NormalizeAndPdf
 
 # 忽略已有输出，重新处理
 .\tools\Invoke-PhysicsPptWorkflow.ps1 -InputPath "D:\课件\原始PPT" -Recurse -Mode ForceRebuild
@@ -172,7 +173,7 @@ VBA 宏是独立的离线方案，不读取 JSON 配置。如需调整，请手�
 - 脚本不会修改动画顺序。
 - PowerPoint COM 默认以隐藏窗口和无提示模式运行，避免批处理期间反复弹出空白 PowerPoint 窗口；需要人工检查时再打开生成的副本。
 - 根目录 `.cmd` 入口先探测 `pwsh.exe`，只有找不到 PowerShell 7 时才回退到 `powershell.exe`；并行 worker 也沿用同一解析策略。
-- 默认保留“单击鼠标时移至下一页幻灯片”的讲授行为；仅使用 `-DisableAdvanceOnClick` 时才逐页关闭，且不改变其他切换和计时属性。
+- 默认关闭全部页面的“单击鼠标时移至下一页幻灯片”换片方式（防误触规范）；仅使用 `-KeepAdvanceOnClick` 时才保留原课件单击翻页，且不改变其他切换和计时属性。
 - 每次规范化都会比较前后页面、文本、对象几何、动画、切换、关系和媒体摘要；除显式启用的 `AdvanceOnClick: true -> false` 外的差异均为阻断项。
 - `-PrepareAiVisualReview` 只导出配对页面图与请求包。AI 结果仅能更新报告门禁，不能访问或写回 PPTX。
 - 公式转换默认不启用；低风险独立文本公式只做样式归一和候选报告。

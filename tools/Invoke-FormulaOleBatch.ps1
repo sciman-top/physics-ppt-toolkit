@@ -168,10 +168,10 @@ function Get-OmmlFormulaFitSizePt {
     if ($CurrentSizePt -le 0 -or $TextBoundHeightPt -le 0 -or $BoxHeightPt -le 0) { return $null }
     $scale = (($BoxHeightPt + $TolerancePt) / $TextBoundHeightPt) * 0.98
     if ($scale -ge 1.0) { return $null }
-    $fitted = [Math]::Floor(($CurrentSizePt * $scale) * 2.0) / 2.0
-    if ($fitted -lt 8 -or $fitted -ge $CurrentSizePt) { return $null }
-    return $fitted
-}
+        $fitted = [Math]::Floor(($CurrentSizePt * $scale) * 2.0) / 2.0
+        if ($fitted -lt 8 -or $fitted -ge $CurrentSizePt) { return $null }
+        return $fitted
+    }
 
 function Measure-FormulaOmmlRenderBounds {
     # PowerPoint-measured laid-out text bounds for every FormulaOmml shape.
@@ -275,6 +275,10 @@ function Repair-FormulaOmmlOverflowSizes {
     $bySlide = @{}
     foreach ($item in @($Measurements)) {
         if ([double]$item.TextBoundHeightPt -lt 0) { continue }
+        # Height-only: a width overflow is the collision guard's problem — the
+        # guard knows whether the overflowing ink actually hits a neighbour
+        # (18.2 s37 等号四分之一 overflowed into empty space and a width fit
+        # crushed it to 16pt while the right shift at full size was free).
         if ([double]$item.TextBoundHeightPt -le ([double]$item.BoxHeightPt + $TolerancePt)) { continue }
         $key = [int]$item.Slide
         if (-not $bySlide.ContainsKey($key)) { $bySlide[$key] = New-Object System.Collections.Generic.List[object] }
@@ -538,6 +542,74 @@ try {
         & (Join-Path $PSScriptRoot 'Export-FormulaOmmlCandidates.ps1') -FormulaReviewCsv $reviewCsv -OutputDir $fragmentsDir | Out-Null
     }
 
+    # --- step 5b: mapping size gate ---
+    # The GoldSet SizePt is a review decision, but its ratio to the crop glyph
+    # height is structural: fraction rows must sit near suggested/2.24 (the
+    # renderer's stack ratio) and inline rows near suggested/0.66 (cap glyphs).
+    # 18.2 v8 shipped six inline formulas at ~0.47x the glyph-derived size —
+    # visually half the author's original — because the draft applied the
+    # fraction ratio uniformly. This gate fails the batch BEFORE any write so
+    # the draft must be re-approved instead of shipping shrunken formulas.
+    $sizeGateReport = Join-Path $reportDir 'formula-ole-size-gate-report.csv'
+    Invoke-BatchStep -StepName 'mapping-size-gate' -Inputs @($mappingCsv, $candidatesCsv, $cropsCsv) -Outputs @($sizeGateReport) -Action {
+        $mappingRows = @(Import-Csv -LiteralPath $mappingCsv -Encoding UTF8)
+        $candidateRows = @(Import-Csv -LiteralPath $candidatesCsv -Encoding UTF8 | Where-Object { [string]$_.Status -eq 'Generated' })
+        $candidateByName = @{}
+        foreach ($c in $candidateRows) { if (-not $candidateByName.ContainsKey([string]$c.Name)) { $candidateByName[[string]$c.Name] = $c } }
+        $cropByRecordId = @{}
+        foreach ($c in @(Import-Csv -LiteralPath $cropsCsv -Encoding UTF8)) {
+            if (-not $cropByRecordId.ContainsKey([string]$c.RecordId)) { $cropByRecordId[[string]$c.RecordId] = $c }
+        }
+        $gateRows = New-Object System.Collections.Generic.List[object]
+        $violations = New-Object System.Collections.Generic.List[string]
+        foreach ($row in $mappingRows) {
+            $name = [string]$row.WhitelistName
+            $slideNo = [int]$row.Slide
+            $label = 'slide {0} {1}' -f $slideNo, $name
+            $sizePt = 0.0
+            if (-not [double]::TryParse([string]$row.SizePt, [ref]$sizePt) -or $sizePt -le 0) {
+                $violations.Add("$label : SizePt='$($row.SizePt)' is not a positive number") | Out-Null
+                $gateRows.Add([pscustomobject]@{ Slide = $slideNo; Shape = $name; SizePt = [string]$row.SizePt; SuggestedSizePt = ''; HasFraction = ''; Plausible = $false; Reason = 'unparsable SizePt' }) | Out-Null
+                continue
+            }
+            $recordId = ([string]$row.InventoryRecordIds -split ';')[0].Trim()
+            $crop = if ($cropByRecordId.ContainsKey($recordId)) { $cropByRecordId[$recordId] } else { $null }
+            if ($null -eq $crop) {
+                $violations.Add("$label : no crop row for RecordId '$recordId'") | Out-Null
+                $gateRows.Add([pscustomobject]@{ Slide = $slideNo; Shape = $name; SizePt = $sizePt; SuggestedSizePt = ''; HasFraction = ''; Plausible = $false; Reason = "no crop row for '$recordId'" }) | Out-Null
+                continue
+            }
+            $suggestedPt = 0.0
+            if (-not [double]::TryParse([string]$crop.SuggestedSizePt, [ref]$suggestedPt) -or $suggestedPt -le 0) {
+                $violations.Add("$label : crop SuggestedSizePt='$($crop.SuggestedSizePt)' unusable") | Out-Null
+                $gateRows.Add([pscustomobject]@{ Slide = $slideNo; Shape = $name; SizePt = $sizePt; SuggestedSizePt = [string]$crop.SuggestedSizePt; HasFraction = ''; Plausible = $false; Reason = 'unusable crop glyph height' }) | Out-Null
+                continue
+            }
+            $candidate = if ($candidateByName.ContainsKey($name)) { $candidateByName[$name] } else { $null }
+            if ($null -eq $candidate) {
+                $violations.Add("$label : no Generated candidate named '$name'") | Out-Null
+                $gateRows.Add([pscustomobject]@{ Slide = $slideNo; Shape = $name; SizePt = $sizePt; SuggestedSizePt = $suggestedPt; HasFraction = ''; Plausible = $false; Reason = 'no Generated candidate' }) | Out-Null
+                continue
+            }
+            $hasFraction = Test-FormulaOmmlFragmentHasFraction -FragmentPath ([string]$candidate.OmmlFragment)
+            $verdict = Test-FormulaOleMappingSizePlausible -MappedSizePt $sizePt -SuggestedSizePt $suggestedPt -HasFraction $hasFraction
+            $gateRows.Add([pscustomobject]@{
+                Slide = $slideNo
+                Shape = $name
+                SizePt = $sizePt
+                SuggestedSizePt = $suggestedPt
+                HasFraction = $hasFraction
+                Plausible = [bool]$verdict.Plausible
+                Reason = [string]$verdict.Reason
+            }) | Out-Null
+            if (-not [bool]$verdict.Plausible) { $violations.Add("$label : $($verdict.Reason)") | Out-Null }
+        }
+        Write-Utf8BomCsv -InputObject $gateRows.ToArray() -Path $sizeGateReport
+        if ($violations.Count -gt 0) {
+            throw ("Mapping size gate rejected {0} row(s); fix the GoldSet draft and re-approve: {1}" -f $violations.Count, ($violations -join '; '))
+        }
+    }
+
     # --- step 6: apply to a new copy ---
     # The delivery artifact is named after the canonical deck stem (the
     # 2026-09-17 deliverable rule: no stage suffixes), not after the chain
@@ -558,7 +630,8 @@ try {
 
     # --- step 7: rendered size fit (PowerPoint-measured overflow guard) ---
     $sizeFitReport = Join-Path $reportDir 'formula-ole-size-fit-report.csv'
-    Invoke-BatchStep -StepName 'size-fit' -Inputs @($outputPptx) -Outputs @($outputPptx, $sizeFitReport) -Action {
+    $calibrationReport = Join-Path $reportDir 'formula-omml-inline-size-calibration.csv'
+    Invoke-BatchStep -StepName 'size-fit' -Inputs @($outputPptx) -Outputs @($outputPptx, $sizeFitReport, $calibrationReport) -Action {
         # Same attempted-run ownership as apply: this step rewrites the
         # delivery PPTX in place, so once it starts, the (possibly mutated)
         # file belongs to this run and must not survive a later failure as a
@@ -578,6 +651,93 @@ try {
         # fit is the single authority: shrink to the OLE box so the formula
         # keeps the author's footprint, with the 8pt floor and the loud
         # Unfittable failure preserved.
+        # --- inline size calibration (before the overflow loop) ---
+        # Fraction formulas lay out at ~2.24x the base size, but fraction-free
+        # inline runs only reach ~0.66x cap glyphs: mapping sizes derived with
+        # the fraction ratio halved inline formulas visually (18.2 v8 shipped
+        # W=Pt/UI/P=UI at 18-19pt for ~36pt originals). Recalibrate every
+        # inline row from its crop glyph height before the fit loop measures
+        # anything; the existing overflow loop stays the box-bound authority.
+        $calibrationReport = Join-Path $reportDir 'formula-omml-inline-size-calibration.csv'
+        $mappingRowsForCalibration = @(Import-Csv -LiteralPath $mappingCsv -Encoding UTF8)
+        $candidateRowsForCalibration = @(Import-Csv -LiteralPath $candidatesCsv -Encoding UTF8 | Where-Object { [string]$_.Status -eq 'Generated' })
+        $candidateByNameForCalibration = @{}
+        foreach ($c in $candidateRowsForCalibration) { if (-not $candidateByNameForCalibration.ContainsKey([string]$c.Name)) { $candidateByNameForCalibration[[string]$c.Name] = $c } }
+        $cropByRecordIdForCalibration = @{}
+        foreach ($c in @(Import-Csv -LiteralPath $cropsCsv -Encoding UTF8)) {
+            if (-not $cropByRecordIdForCalibration.ContainsKey([string]$c.RecordId)) { $cropByRecordIdForCalibration[[string]$c.RecordId] = $c }
+        }
+        $calibrationPlan = New-Object System.Collections.Generic.List[object]
+        $calibrationRows = New-Object System.Collections.Generic.List[object]
+        $boxHeightByName = @{}
+        if ($mappingRowsForCalibration.Count -gt 0) {
+            $calibZip = [System.IO.Compression.ZipFile]::Open([System.IO.Path]::GetFullPath($outputPptx), [System.IO.Compression.ZipArchiveMode]::Read)
+            try {
+                $calibPartMap = Get-PresentationOrderSlidePartMap -Zip $calibZip
+                foreach ($row in $mappingRowsForCalibration) {
+                    $slideNo = [int]$row.Slide
+                    if (-not $calibPartMap.ContainsKey($slideNo)) { continue }
+                    $doc = New-Object System.Xml.XmlDocument
+                    $doc.PreserveWhitespace = $false
+                    $doc.LoadXml((Read-ZipEntryText -Zip $calibZip -EntryName ([string]$calibPartMap[$slideNo])))
+                    $ns = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
+                    $ns.AddNamespace('p', $script:NsPresentationMain)
+                    $ns.AddNamespace('a', $script:NsDrawingMain)
+                    $shapeName = 'FormulaOmml {0}' -f [string]$row.WhitelistName
+                    $target = @(@($doc.SelectNodes('//p:sp', $ns)) | Where-Object {
+                        $cNvPr = $_.SelectSingleNode('./p:nvSpPr/p:cNvPr', $ns)
+                        $null -ne $cNvPr -and [string]$cNvPr.GetAttribute('name') -eq $shapeName
+                    }) | Select-Object -First 1
+                    if ($null -eq $target) { continue }
+                    $ext = $target.SelectSingleNode('./p:spPr/a:xfrm/a:ext', $ns)
+                    if ($null -eq $ext) { continue }
+                    $boxHeightByName["$slideNo|$shapeName"] = [double]$ext.GetAttribute('cy') / 12700.0
+                }
+            } finally { $calibZip.Dispose() }
+        }
+        foreach ($row in $mappingRowsForCalibration) {
+            $slideNo = [int]$row.Slide
+            $name = [string]$row.WhitelistName
+            $shapeName = 'FormulaOmml {0}' -f $name
+            $sizePt = 0.0
+            if (-not [double]::TryParse([string]$row.SizePt, [ref]$sizePt) -or $sizePt -le 0) { continue }
+            $candidate = if ($candidateByNameForCalibration.ContainsKey($name)) { $candidateByNameForCalibration[$name] } else { $null }
+            if ($null -eq $candidate) { continue }
+            $hasFraction = Test-FormulaOmmlFragmentHasFraction -FragmentPath ([string]$candidate.OmmlFragment)
+            if ($hasFraction) {
+                $calibrationRows.Add([pscustomobject]@{ Slide = $slideNo; Shape = $shapeName; MappedSizePt = $sizePt; SuggestedSizePt = ''; BoxHeightPt = ''; CalibratedSizePt = ''; Status = 'SkippedFraction' }) | Out-Null
+                continue
+            }
+            $recordId = ([string]$row.InventoryRecordIds -split ';')[0].Trim()
+            $crop = if ($cropByRecordIdForCalibration.ContainsKey($recordId)) { $cropByRecordIdForCalibration[$recordId] } else { $null }
+            $suggestedPt = 0.0
+            if ($null -eq $crop -or -not [double]::TryParse([string]$crop.SuggestedSizePt, [ref]$suggestedPt) -or $suggestedPt -le 0) {
+                throw ("Inline calibration needs a usable crop glyph height: slide {0} {1} (RecordId '{2}')" -f $slideNo, $name, $recordId)
+            }
+            $boxKey = "$slideNo|$shapeName"
+            if (-not $boxHeightByName.ContainsKey($boxKey)) {
+                throw ("Inline calibration could not read the applied box height: slide {0} {1}" -f $slideNo, $shapeName)
+            }
+            $calibratedPt = Get-FormulaOmmlInlineCalibrationSizePt -MappedSizePt $sizePt -SuggestedSizePt $suggestedPt -BoxHeightPt ([double]$boxHeightByName[$boxKey])
+            $status = if ($null -ne $calibratedPt) { 'Applied' } else { 'Kept' }
+            $calibrationRows.Add([pscustomobject]@{
+                Slide = $slideNo
+                Shape = $shapeName
+                MappedSizePt = $sizePt
+                SuggestedSizePt = $suggestedPt
+                BoxHeightPt = [Math]::Round([double]$boxHeightByName[$boxKey], 2)
+                CalibratedSizePt = if ($null -ne $calibratedPt) { $calibratedPt } else { $sizePt }
+                Status = $status
+            }) | Out-Null
+            if ($null -ne $calibratedPt) {
+                $calibrationPlan.Add([pscustomobject]@{ Slide = $slideNo; Shape = $shapeName; Action = 'SetSize'; ShiftXPt = 0.0; NewSizePt = $calibratedPt; Status = $status }) | Out-Null
+            }
+        }
+        if ($calibrationPlan.Count -gt 0) {
+            $null = Repair-FormulaOmmlShapeGeometry -PptxPath $outputPptx -Plans $calibrationPlan.ToArray()
+        }
+        Write-Utf8BomCsv -InputObject $calibrationRows.ToArray() -Path $calibrationReport
+
         $measurementsClean = $false
         foreach ($iteration in 1..2) {
             $measurements = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
@@ -616,7 +776,190 @@ try {
         }
     }
 
-    # --- step 8: Open XML validator ---
+    # --- step 7b: ink collision guard ---
+    # The OLE applier reuses the original frame geometry, and native ink fills
+    # that frame where the MathType bitmap carried white padding: authors
+    # butted neighbour shapes against the bitmap's visible edge, so frames that
+    # overlapped harmlessly before now visibly collide (18.2 v8: the s15 '='
+    # struck through the next fraction, the s37 rated-current chain covered the
+    # 解: label). Size-fit only guarantees own-box fit; this step measures the
+    # rendered ink rect of every FormulaOmml shape against sibling rects from
+    # the slide XML and resolves collisions (shift own shapes, else shrink,
+    # else fail the batch loudly).
+    $collisionReport = Join-Path $reportDir 'formula-omml-collision-report.csv'
+    Invoke-BatchStep -StepName 'collision-guard' -Inputs @($outputPptx) -Outputs @($outputPptx, $collisionReport) -Action {
+        $script:outputPptxCreatedByRun = $true
+
+        # Composed-line placement pass. The author laid the OLE fragments as
+        # one visual line whose native ink is wider than the OLE ink was; the
+        # fragments must be re-spaced by their MEASURED native ink extents so
+        # the line keeps clear 4pt gaps at full size (18.2 s15: a 9pt OLE gap
+        # became a 28pt '='-through-the-fraction merge). Pairs qualify when
+        # their PRIOR OLE inks kept a ≥3pt gap (a composed line, not stacked
+        # rows — the s37 chains are y-disjoint or x-interleaved and stay at
+        # the accepted footprint) and their measured inks y-overlap.
+        $partMap = $null
+        $partMapZip = [System.IO.Compression.ZipFile]::Open([System.IO.Path]::GetFullPath($outputPptx), [System.IO.Compression.ZipArchiveMode]::Read)
+        try { $partMap = Get-PresentationOrderSlidePartMap -Zip $partMapZip } finally { $partMapZip.Dispose() }
+        $allSlideNumbers = @($partMap.Keys | Sort-Object)
+        $priorInkRects = Get-OleFallbackInkRects -PptxPath $outputPptx -PartByPresentationOrder $partMap -SlideNumbers $allSlideNumbers
+        $priorRectByName = @{}
+        foreach ($prior in @($priorInkRects)) { $priorRectByName[('{0}|{1}' -f [int]$prior.Slide, [string]$prior.Name)] = $prior.Rect }
+
+        # Measurement session 1: true native ink extents drive the placement.
+        $measurements = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
+        $reportRows = New-Object System.Collections.Generic.List[object]
+        $maxRounds = 3
+        $shiftedKeys = @{}
+        if (@($measurements).Count -eq 0) {
+            Write-Utf8BomCsv -InputObject $reportRows.ToArray() -Path $collisionReport
+            return
+        }
+        $slideNumbers = @(@($measurements) | ForEach-Object { [int]$_.Slide } | Sort-Object -Unique)
+        $slideWidthPt = [double]$measurements[0].SlideWidthPt
+        $slideHeightPt = [double]$measurements[0].SlideHeightPt
+        $placementClearancePt = 4.0
+        $nativeWidthFactor = 1.4
+
+        $measuredBySlide = @{}
+        foreach ($m in @($measurements)) {
+            if ([double]$m.TextBoundHeightPt -lt 0) { continue }
+            $key = [int]$m.Slide
+            if (-not $measuredBySlide.ContainsKey($key)) { $measuredBySlide[$key] = New-Object System.Collections.Generic.List[object] }
+            $ink = Get-FormulaOmmlInkRect -LeftPt ([double]$m.LeftPt) -TopPt ([double]$m.TopPt) `
+                -BoxWidthPt ([double]$m.BoxWidthPt) -BoxHeightPt ([double]$m.BoxHeightPt) `
+                -BoundWidthPt ([double]$m.TextBoundWidthPt) -BoundHeightPt ([double]$m.TextBoundHeightPt)
+            $priorRect = $priorRectByName[('{0}|{1}' -f $key, [string]$m.Name)]
+            $null = $measuredBySlide[$key].Add([pscustomobject]@{ Name = [string]$m.Name; Ink = $ink; Prior = $priorRect }) | Out-Null
+        }
+        $placementRows = New-Object System.Collections.Generic.List[object]
+        foreach ($slideNo in @($measuredBySlide.Keys | Sort-Object)) {
+            $shapeList = @($measuredBySlide[[int]$slideNo] | Sort-Object { [double]$_.Ink.Left })
+            if ($shapeList.Count -lt 2) { continue }
+            $accumulated = @{}
+            for ($i = 1; $i -lt $shapeList.Count; $i++) {
+                $prev = $shapeList[$i - 1]
+                $own = $shapeList[$i]
+                if ($null -eq $own.Prior -or $null -eq $prev.Prior) { continue }
+                $prevAccum = if ($accumulated.ContainsKey([string]$prev.Name)) { [double]$accumulated[[string]$prev.Name] } else { 0.0 }
+                $ownAccum = if ($accumulated.ContainsKey([string]$own.Name)) { [double]$accumulated[[string]$own.Name] } else { 0.0 }
+                # Composed-line test from the PRIOR geometry: the OLE inks kept
+                # a ≥3pt gap and the rows y-overlap (a line, not a stack) — OR
+                # the frames themselves overlap (centered native ink spills
+                # past a frame narrower than the math zone), which for this
+                # pair means one visual line that must be re-spaced.
+                $priorGap = [double]$own.Prior.Left - ([double]$prev.Prior.Left + [double]$prev.Prior.Width)
+                $prevBoxRight = [double]$prev.Prior.Left + [double]$prev.Prior.Width
+                $boxOverlap = [Math]::Min($prevBoxRight, ([double]$own.Prior.Left + [double]$own.Prior.Width)) - [Math]::Max([double]$prev.Prior.Left, [double]$own.Prior.Left)
+                if ($priorGap -lt 3 -and $boxOverlap -le 2) { continue }
+                $prevBottom = [double]$prev.Prior.Top + [double]$prev.Prior.Height
+                $ownBottom = [double]$own.Prior.Top + [double]$own.Prior.Height
+                if ((($prevBottom - [double]$own.Prior.Top) -le 2) -or (($ownBottom - [double]$prev.Prior.Top) -le 2)) { continue }
+                # Deterministic native-ink estimate (COM BoundWidth varies up
+                # to ~30% between sessions on math zones — the same s15 shape
+                # measured 131pt then 175.5pt — so the cascade uses the
+                # prior-ink width scaled by a conservative 1.4 factor instead
+                # of live bounds): close the estimated overlap plus 4pt
+                # clearance by shifting the whole fragment. Native ink is
+                # centered on the frame, so each edge = frame center ± estW/2.
+                $prevNativeRightPost = ([double]$prev.Prior.Left + $prevAccum + ([double]$prev.Prior.Width / 2)) + (($nativeWidthFactor * [double]$prev.Prior.Width) / 2)
+                $ownNativeLeft = ([double]$own.Prior.Left + $ownAccum + ([double]$own.Prior.Width / 2)) - (($nativeWidthFactor * [double]$own.Prior.Width) / 2)
+                $delta = ($prevNativeRightPost + $placementClearancePt) - $ownNativeLeft
+                if ($delta -le 0) { continue }
+                $accumulated[[string]$own.Name] = $ownAccum + $delta
+                $placementRows.Add([pscustomobject]@{ Slide = [int]$slideNo; Shape = [string]$own.Name; Action = 'ShiftX'; ShiftXPt = [Math]::Round($delta, 2); NewSizePt = ''; Status = 'Placement' }) | Out-Null
+            }
+        }
+        if ($placementRows.Count -gt 0) {
+            $null = Repair-FormulaOmmlShapeGeometry -PptxPath $outputPptx -Plans $placementRows.ToArray()
+            # Re-measure so the guard rounds see the placed geometry.
+            $measurements = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
+            if (@($measurements).Count -eq 0) {
+                Write-Utf8BomCsv -InputObject $reportRows.ToArray() -Path $collisionReport
+                return
+            }
+        }
+
+        $resolved = $false
+        foreach ($round in 1..$maxRounds) {
+            $siblings = Get-FormulaSlideSiblingRects -PptxPath $outputPptx -PartByPresentationOrder $partMap -SlideNumbers $slideNumbers
+            $plan = Get-FormulaOmmlCollisionPlan -Measurements $measurements -SiblingRects $siblings `
+                -SlideWidthPt $slideWidthPt -SlideHeightPt $slideHeightPt -PriorInkRects $priorInkRects `
+                -ForceShrinkKeys $shiftedKeys
+            foreach ($row in @($plan)) {
+                $reportRows.Add([pscustomobject]@{
+                    Round = $round
+                    Slide = $row.Slide
+                    Shape = $row.Shape
+                    Neighbor = $row.Neighbor
+                    NeighborKind = $row.NeighborKind
+                    OverlapPt = $row.OverlapPt
+                    Action = $row.Action
+                    ShiftXPt = $row.ShiftXPt
+                    NewSizePt = $row.NewSizePt
+                    Status = if ([string]$row.Action -eq 'Unresolvable') { 'Unresolved' } else { 'Planned' }
+                    Reason = $row.Reason
+                }) | Out-Null
+            }
+            if (@($plan).Count -eq 0) { $resolved = $true; break }
+            $unresolvable = @(@($plan) | Where-Object { [string]$_.Action -eq 'Unresolvable' })
+            if ($unresolvable.Count -gt 0) { break }
+            $actionable = @(@($plan) | Where-Object { [string]$_.Action -ne 'Unresolvable' })
+            $null = Repair-FormulaOmmlShapeGeometry -PptxPath $outputPptx -Plans $actionable
+            foreach ($done in @($actionable)) {
+                if ([string]$done.Action -eq 'ShiftX') { $shiftedKeys[('{0}|{1}' -f [int]$done.Slide, [string]$done.Shape)] = $true }
+            }
+            $measurements = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
+        }
+        if (-not $resolved) {
+            # Loud failure naming the shapes that would still collide; the
+            # failed-batch contract removes the outputs downstream.
+            $final = Measure-FormulaOmmlRenderBounds -PptxPath $outputPptx
+            $siblings = Get-FormulaSlideSiblingRects -PptxPath $outputPptx -PartByPresentationOrder $partMap -SlideNumbers $slideNumbers
+            $plan = Get-FormulaOmmlCollisionPlan -Measurements $final -SiblingRects $siblings `
+                -SlideWidthPt $slideWidthPt -SlideHeightPt $slideHeightPt -PriorInkRects $priorInkRects
+            foreach ($row in @($plan)) {
+                $reportRows.Add([pscustomobject]@{
+                    Round = 'final'
+                    Slide = $row.Slide
+                    Shape = $row.Shape
+                    Neighbor = $row.Neighbor
+                    NeighborKind = $row.NeighborKind
+                    OverlapPt = $row.OverlapPt
+                    Action = $row.Action
+                    ShiftXPt = $row.ShiftXPt
+                    NewSizePt = $row.NewSizePt
+                    Status = 'Unresolved'
+                    Reason = $row.Reason
+                }) | Out-Null
+            }
+            if (@($plan).Count -gt 0) {
+                # Persist the evidence BEFORE failing: a lost plan (the first
+                # v10 run threw before the CSV write) is not diagnosable after
+                # the failed-batch cleanup.
+                try { Write-Utf8BomCsv -InputObject $reportRows.ToArray() -Path $collisionReport } catch { }
+                throw ("FormulaOmml ink still collides with siblings after {0} resolution rounds: {1}" -f $maxRounds, (($plan | ForEach-Object { 'slide={0} {1} vs {2} ({3:N1}pt)' -f $_.Slide, $_.Shape, $_.Neighbor, $_.OverlapPt }) -join '; '))
+            }
+        }
+        $evidenceRows = New-Object System.Collections.Generic.List[object]
+        foreach ($p in $placementRows.ToArray()) {
+            $evidenceRows.Add([pscustomobject]@{
+                Round = 'placement'
+                Slide = $p.Slide
+                Shape = $p.Shape
+                Neighbor = ''
+                NeighborKind = ''
+                OverlapPt = ''
+                Action = $p.Action
+                ShiftXPt = $p.ShiftXPt
+                NewSizePt = ''
+                Status = 'Placed'
+                Reason = 'deterministic OLE-spacing pre-pass (prior-ink gap restored)'
+            }) | Out-Null
+        }
+        foreach ($r in $reportRows.ToArray()) { $evidenceRows.Add($r) | Out-Null }
+        Write-Utf8BomCsv -InputObject $evidenceRows.ToArray() -Path $collisionReport
+    }
     $validatorJson = Join-Path $reportDir 'validator.json'
     $dotnetPath = $null
     foreach ($candidatePath in @(Get-DotNetCommandCandidates)) {
@@ -755,6 +1098,21 @@ try {
         $sizeFitRowsForManifest = @(Import-Csv -LiteralPath $sizeFitReport -Encoding UTF8)
     }
     $sizeFitAppliedCount = @($sizeFitRowsForManifest | Where-Object { [string]$_.Status -eq 'Fitted' }).Count
+    $calibrationRowsForManifest = @()
+    if (Test-Path -LiteralPath $calibrationReport) {
+        $calibrationRowsForManifest = @(Import-Csv -LiteralPath $calibrationReport -Encoding UTF8)
+    }
+    $calibrationAppliedCount = @($calibrationRowsForManifest | Where-Object { [string]$_.Status -eq 'Applied' }).Count
+    $sizeGateRowsForManifest = @()
+    $sizeGateReport = Join-Path $reportDir 'formula-ole-size-gate-report.csv'
+    if (Test-Path -LiteralPath $sizeGateReport) {
+        $sizeGateRowsForManifest = @(Import-Csv -LiteralPath $sizeGateReport -Encoding UTF8)
+    }
+    $collisionRowsForManifest = @()
+    if (Test-Path -LiteralPath $collisionReport) {
+        $collisionRowsForManifest = @(Import-Csv -LiteralPath $collisionReport -Encoding UTF8)
+    }
+    $collisionAdjustedCount = @($collisionRowsForManifest | Where-Object { [string]$_.Action -in @('ShiftX', 'Shrink', 'SetSize') }).Count
     # A batch whose mapping promised rows but replaced nothing is a failure,
     # not a quiet pass: the whole point of the run was the conversion.
     $batchStatus = 'Passed'
@@ -787,6 +1145,20 @@ try {
             report = $sizeFitReport
             appliedCount = $sizeFitAppliedCount
         }
+        inlineSizeCalibration = [ordered]@{
+            report = $calibrationReport
+            appliedCount = $calibrationAppliedCount
+        }
+        sizeGate = [ordered]@{
+            report = $sizeGateReport
+            rowCount = $sizeGateRowsForManifest.Count
+            fractionRows = @($sizeGateRowsForManifest | Where-Object { [string]$_.HasFraction -eq 'True' }).Count
+            inlineRows = @($sizeGateRowsForManifest | Where-Object { [string]$_.HasFraction -eq 'False' }).Count
+        }
+        collisionGuard = [ordered]@{
+            report = $collisionReport
+            adjustedCount = $collisionAdjustedCount
+        }
         steps = $batchSteps.ToArray()
         writeBackAllowed = $writeBackAllowed
         note = $batchNote
@@ -806,7 +1178,10 @@ try {
     $summaryLines.Add("- 输出：$outputPptx") | Out-Null
     $summaryLines.Add("- 同名 PDF：$finalPdfPath") | Out-Null
     $summaryLines.Add("- 公式写回：replaced=$($manifest.applySummary.replaced)；refused=$($manifest.applySummary.refused)") | Out-Null
+    $summaryLines.Add("- 字号门禁：mapping-size-gate 通过（$($manifest.sizeGate.rowCount) 行 = 分式 $($manifest.sizeGate.fractionRows) + 行内 $($manifest.sizeGate.inlineRows)，明细见 00_检查报告/formula-ole-size-gate-report.csv）") | Out-Null
+    $summaryLines.Add("- 行内字号校准：$($manifest.inlineSizeCalibration.appliedCount) 处（明细见 00_检查报告/formula-omml-inline-size-calibration.csv）") | Out-Null
     $summaryLines.Add("- 尺寸守卫：size-fit 收缩 $($manifest.sizeFit.appliedCount) 处（明细见 00_检查报告/formula-ole-size-fit-report.csv）") | Out-Null
+    $summaryLines.Add("- 碰撞守卫：调整 $($manifest.collisionGuard.adjustedCount) 处（明细见 00_检查报告/formula-omml-collision-report.csv）") | Out-Null
     $summaryLines.Add("- GoldSet：$goldSetPath") | Out-Null
     $summaryLines.Add('- 交付物说明：`01_交付物/` 内与源件同名的 PPTX/PDF 为唯一正式交付物；检查报告与逐页审查在 `00_检查报告/`。') | Out-Null
     $summaryLines.Add('- 结构化清单：`00_检查报告/formula-ole-batch-manifest.json`（步骤收据与哈希绑定）。') | Out-Null

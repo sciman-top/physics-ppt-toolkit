@@ -101,9 +101,20 @@ function Assert-PageClass {
 # Bare CJK headline divider (13.3/14.x series style: one text shape).
 Assert-PageClass -Case 'CJK headline divider' -Shapes @(, (New-PageShape -Text '比热容')) -ExpectedRole 'Divider' -ExpectedDivider $true
 # 18.2 slide28 regression: multi-word CJK divider headline (<=20 chars).
-$longDivider = '额定功率、实际功率/伏安法测电功率'
+# The REAL slide carries the title as TWO paragraphs inside one text shape
+# ("额定功率、实际功率" / "伏安法测电功率") — the one-paragraph fixture here
+# once modelled a shape the production deck does not contain, which is why
+# the classifier's paragraph rule passed the probe while the real page was
+# pushed to Content. Model the real structure.
+$longDivider = "额定功率、实际功率`r伏安法测电功率"
 if ($longDivider.Length -gt 20 -or $longDivider.Length -lt 2) { throw 'Fixture drift: divider headline outside the CJK boundary.' }
-Assert-PageClass -Case 'multi-word CJK divider (18.2 s28)' -Shapes @(, (New-PageShape -Text $longDivider)) -ExpectedRole 'Divider' -ExpectedDivider $true
+Assert-PageClass -Case 'multi-word CJK divider (18.2 s28)' -Shapes @(, (New-PageShape -Text $longDivider -Paragraphs 2)) -ExpectedRole 'Divider' -ExpectedDivider $true
+# 19 slide10 / 20.3 slide25 regressions: two-line divider titles the
+# one-paragraph rule used to strand as unbranded Content pages.
+Assert-PageClass -Case 'two-line overload divider (19 s10)' -Shapes @(, (New-PageShape -Text "过载（总功率过大）`r导致电流过大" -Paragraphs 2)) -ExpectedRole 'Divider' -ExpectedDivider $true
+Assert-PageClass -Case 'two-line extension divider (20.3 s25)' -Shapes @(, (New-PageShape -Text "拓展`r磁悬浮列车" -Paragraphs 2)) -ExpectedRole 'Divider' -ExpectedDivider $true
+# Paragraph boundary: four short paragraphs is a list, never a divider.
+Assert-PageClass -Case 'four-paragraph short text' -Shapes @(, (New-PageShape -Text "要点一`r要点二`r要点三`r要点四" -Paragraphs 4)) -ExpectedRole 'Content' -ExpectedDivider $false
 # 18.2 slide14 / slide11 regressions: formula and unit dividers without CJK.
 Assert-PageClass -Case 'formula divider P=UI (18.2 s14)' -Shapes @(, (New-PageShape -Text 'P=UI')) -ExpectedRole 'Divider' -ExpectedDivider $true
 Assert-PageClass -Case 'unit divider kW·h (18.2 s11)' -Shapes @(, (New-PageShape -Text 'kW·h')) -ExpectedRole 'Divider' -ExpectedDivider $true
@@ -165,8 +176,11 @@ Assert-PageClass -Case 'blank slide' -Shapes @() -ExpectedRole 'Blank' -Expected
 Assert-PageClass -Case 'END substring not End role' -Shapes @(, (New-PageShape -Text 'TREND 观察趋势')) -ExpectedRole 'Divider' -ExpectedDivider $true
 # 16.4 slide37 regression: the short first paragraph carries a list number,
 # and a second visible paragraph means this is a content summary page. The
-# auto-numbered text value ("3、") must never turn it into a divider.
-Assert-PageClass -Case '16.4 s37 auto-numbered summary' -Shapes @(, (New-PageShape -Text '3、' -Paragraphs 2)) -ExpectedRole 'Content' -ExpectedDivider $false
+# auto-numbered text value ("3、") must never turn it into a divider. The
+# real page's list is auto-numbered — model the bullet the production
+# Bullet.Visible check relies on (the fixture once omitted it, so the case
+# passed for the wrong reason under the one-paragraph rule).
+Assert-PageClass -Case '16.4 s37 auto-numbered summary' -Shapes @(, (New-PageShape -Text '3、' -Paragraphs 2 -Bulleted $true)) -ExpectedRole 'Content' -ExpectedDivider $false
 Assert-PageClass -Case 'single bulleted short paragraph' -Shapes @(, (New-PageShape -Text '小结' -Bulleted $true)) -ExpectedRole 'Content' -ExpectedDivider $false
 Assert-PageClass -Case 'plain content' -Shapes @(
     (New-PageShape -Text '第三节 电流的测量'),

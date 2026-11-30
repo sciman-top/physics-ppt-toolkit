@@ -388,7 +388,15 @@ try {
             Replace-ParagraphWithOmml -SlideDocument $slideDoc -Paragraph $paragraph -OmmlFragmentPath $fragmentPath
             Wrap-ShapeInAlternateContent -SlideDocument $slideDoc -Shape $shape -FallbackShape $fallbackShape
             Write-ZipEntryText -Zip $zip -EntryName $entryName -Text (Convert-SlideXmlPackageText -Document $slideDoc) -CreateIfMissing
-            Add-ReportRow -Rows $reportRows -File $row.File -Slide $slideNo -Shape $shapeName -Issue 'FormulaOmmlInserted' -Details ("fragment={0}; targetUnicodeMath={1}" -f $fragmentPath, $candidate.TargetUnicodeMath)
+            # The ink guard targets the converted shape by (slide, cNvPr id):
+            # author textbox names are generic and repeat across slides AND
+            # within one slide ("Text Box 5" ten times on 18.2 s37), so a
+            # name-keyed guard measures innocent neighbours (2026-11-30).
+            $appliedShapeId = ''
+            $appliedIdNode = $shape.SelectSingleNode('.//p:nvSpPr/p:cNvPr', $ns)
+            if ($null -eq $appliedIdNode) { $appliedIdNode = $shape.SelectSingleNode('.//*[local-name()="cNvPr"]', $ns) }
+            if ($null -ne $appliedIdNode) { $appliedShapeId = [string]$appliedIdNode.GetAttribute('id') }
+            Add-ReportRow -Rows $reportRows -File $row.File -Slide $slideNo -Shape $shapeName -Issue 'FormulaOmmlInserted' -Details ("shapeId={0}; fragment={1}; targetUnicodeMath={2}" -f $appliedShapeId, $fragmentPath, $candidate.TargetUnicodeMath)
         } catch {
             Add-ReportRow -Rows $reportRows -File $row.File -Slide $slideNo -Shape $shapeName -Issue 'FormulaOmmlInsertFailed' -Details $_.Exception.Message
         }

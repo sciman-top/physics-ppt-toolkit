@@ -321,6 +321,7 @@ Test-DotNetSdk -Tier $dotNetTier
 
 # Recommended and optional portable tools.
 Test-VendoredExecutable -Name 'Pandoc portable' -Tier 'Optional' -RelativePath 'tools\vendor\pandoc\pandoc-3.9.0.2\pandoc.exe' -VersionArguments @('--version') -MaxLines 1
+Test-VendoredExecutable -Name 'odiff portable' -Tier 'Optional' -RelativePath 'tools\vendor\odiff\odiff.exe' -VersionArguments @('--version') -MaxLines 1
 
 foreach ($tool in @('magick', 'ffmpeg', 'pngquant', 'cjpeg', 'jpegtran')) {
     $path = Resolve-CommandPath $tool

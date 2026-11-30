@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "standard": "GB/T 3102 / ISO 80000-2 (Junior-High Physics)",
+  "updatedAt": "2026-11-27",
+  "italicRequired": {
+    "quantitySymbols": [
+      "m", "V", "ρ", "F", "G", "s", "S", "h", "l", "t", "T", "v", "p",
+      "W", "P", "η", "U", "I", "R", "Q", "c", "q", "f", "u", "n", "k"
+    ],
+    "geometryAndVariables": [
+      "A", "B", "C", "D", "O", "F", "x", "y", "z"
+    ],
+    "variableSubscripts": [
+      "x", "y", "z", "i", "j", "n"
+    ]
+  },
+  "uprightRequired": {
+    "units": [
+      "m", "cm", "mm", "km", "dm",
+      "s", "min", "h",
+      "g", "kg", "t", "mg",
+      "N", "Pa", "kPa", "MPa",
+      "J", "kJ", "MJ",
+      "W", "kW", "MW",
+      "V", "kV", "mV",
+      "A", "mA", "μA",
+      "Ω", "kΩ", "MΩ",
+      "℃", "°C", "K",
+      "Hz", "kHz", "MHz",
+      "dB", "kW·h", "m/s", "km/h", "kg/m³", "g/cm³", "J/(kg·℃)"
+    ],
+    "siPrefixes": ["G", "M", "k", "d", "c", "m", "μ", "n"],
+    "mathConstantsAndFunctions": ["sin", "cos", "tan", "π", "e", "Δ"],
+    "chemicalSymbols": ["H", "O", "C", "N", "Fe", "Cu", "Al", "Zn", "Ag", "Au", "Hg", "U", "H2O", "CO2"],
+    "descriptiveSubscripts": [
+      "总", "有", "额", "物", "动", "定", "浮", "排", "液", "水", "冰", "气",
+      "吸", "放", "实", "串", "并", "灯", "滑", "电", "热", "机",
+      "max", "min", "total", "eff"
+    ],
+    "circuitMeterLabels": ["A", "V"]
+  },
+  "formattingRules": {
+    "forbidSpaceInsideCelsius": true,
+    "spaceBetweenNumberAndUnitInProse": true,
+    "bodyInlineUnitFont": "Arial",
+    "formulaUnitFont": "Cambria Math",
+    "formulaEastAsianSubscriptFont": "宋体",
+    "latexUnitWrapperPattern": "\\\\(?:text|mathrm)\\{[A-Za-zΩ℃°·/\\(\\)\\-]+\\}"
+  }
+}

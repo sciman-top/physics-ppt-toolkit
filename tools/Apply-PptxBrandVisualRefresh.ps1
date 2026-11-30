@@ -26,12 +26,15 @@
     Blank     no shapes at all (left untouched)
 
 .EXAMPLE
-  .\Apply-PptxBrandVisualRefresh.ps1 -PptxPath PPTX\13.3比热容（王耀强）.pptx
+  $inputPptx = 'D:\课件\待处理课件.pptx'
+  .\Apply-PptxBrandVisualRefresh.ps1 -PptxPath $inputPptx
 #>
 
 [CmdletBinding()]
 param(
-    [string]$PptxPath = '',
+    [Parameter(Mandatory = $true)]
+    [ValidateNotNullOrEmpty()]
+    [string]$PptxPath,
     [string]$OutputRoot = '',
     [string]$AssetsDir = '',
     # Chain-in-place mode (workflow -BrandRefresh): write the branded copy to
@@ -47,9 +50,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'tools\PhysicsPpt.Common.ps1')
 
-if ([string]::IsNullOrWhiteSpace($PptxPath)) {
-    $PptxPath = Join-Path $root 'PPTX\13.3比热容（王耀强）.pptx'
-}
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $OutputRoot = Join-Path $root 'reports'
 }
@@ -183,14 +183,20 @@ function Test-DividerSlide {
     # Series dividers are ONE bare title (every 13.3/14.x divider carries
     # exactly one text shape). Multi-shape symbol diagrams built purely from
     # autoshapes (15.1 slide 34 charge circles "+ - +3 -3") and symbol-only
-    # text must never restyle: require exactly one text shape with exactly one
-    # visible, non-list paragraph. 16.4 slide37 is a content page: its first
-    # visible paragraph is "小结" and its second is a numbered list. PowerPoint
-    # auto-numbering makes TextRange.Text report that first paragraph as "3、",
-    # so checking only text length would mistake it for a divider title.
+    # text must never restyle: require exactly one text shape. The title may
+    # span up to three paragraphs inside that single shape — 18.2 slide28
+    # ("额定功率、实际功率" / "伏安法测电功率"), 19 slide10 ("过载（总功率过大）" /
+    # "导致电流过大") and 20.3 slide25 ("拓展" / "磁悬浮列车") are real
+    # two-line divider titles that the one-paragraph rule silently pushed to
+    # Content, stranding them without the divider brand treatment. Bullet or
+    # auto-numbered paragraphs still disqualify: 16.4 slide37 is a content
+    # page whose first visible paragraph is "小结" and whose second is a
+    # numbered list. PowerPoint auto-numbering makes TextRange.Text report
+    # that first paragraph as "3、", so checking only text length would
+    # mistake it for a divider title.
     # The divider must also carry a title
     # that is either a CJK headline (>=2 CJK chars, up to 20 chars — 18.2
-    # slide28 "额定功率、实际功率/伏安法测电功率" is 16) or a short formula
+    # slide28 is 16) or a short formula
     # divider like "P=UI" (18.2 slide14, <=6 chars with an '=' sign).
     param($Slide, [string]$SlideText)
     if ([string]::IsNullOrWhiteSpace($SlideText) -or $SlideText.Length -gt 20) { return $false }
@@ -227,7 +233,7 @@ function Test-DividerSlide {
                 $textShapeCount++
                 $textRange = $shape.TextFrame.TextRange
                 $paragraphCount = [int]$textRange.Paragraphs().Count
-                if ($paragraphCount -gt 1) { return $false }
+                if ($paragraphCount -gt 3) { return $false }
                 try {
                     $bulletVisible = [double]$textRange.ParagraphFormat.Bullet.Visible
                     $hasAutoNumberedOrBulletedParagraph = ($bulletVisible -ne 0)
@@ -242,7 +248,7 @@ function Test-DividerSlide {
             if (Test-IsRetryablePresentationFailure -Category (Get-ComFailureCategory -ErrorRecord $_) -Message $_.Exception.Message) { throw }
         }
     }
-    return ($hasTitle -and $textShapeCount -eq 1 -and $paragraphCount -eq 1 -and -not $hasAutoNumberedOrBulletedParagraph)
+    return ($hasTitle -and $textShapeCount -eq 1 -and $paragraphCount -le 3 -and -not $hasAutoNumberedOrBulletedParagraph)
 }
 
 function Get-SlideRole {
@@ -671,11 +677,27 @@ function Update-DividerSlide {
                 FontSize = [single]$textRange.Font.Size
                 FontColorRgb = [int]$textRange.Font.Color.RGB
             }
-            $isSectionMark = ($trimmed -match '^(第[0-9０-９]+课时|拓展)$')
-            if ($isSectionMark) {
-                $textRange.Font.Color.RGB = Resolve-ColorSpecToRgbLong 'DividerRed'
+            # Per-paragraph semantic colour: multi-paragraph divider titles
+            # ("拓展" / "磁悬浮列车", 20.3 slide25) carry a section-mark line
+            # followed by the topic line — the whole-range match below would
+            # paint both lines blue. Single-paragraph titles keep the original
+            # whole-range decision.
+            $dividerParagraphCount = 0
+            try { $dividerParagraphCount = [int]$textRange.Paragraphs().Count } catch { }
+            if ($dividerParagraphCount -gt 1) {
+                for ($dividerParaIndex = 1; $dividerParaIndex -le $dividerParagraphCount; $dividerParaIndex++) {
+                    $dividerParagraph = $textRange.Paragraphs($dividerParaIndex, 1)
+                    $dividerParaText = ([string]$dividerParagraph.Text).Trim()
+                    $dividerColorSpec = if ($dividerParaText -match '^(第[0-9０-９]+课时|拓展)$') { 'DividerRed' } else { 'DividerBlue' }
+                    $dividerParagraph.Font.Color.RGB = Resolve-ColorSpecToRgbLong $dividerColorSpec
+                }
             } else {
-                $textRange.Font.Color.RGB = Resolve-ColorSpecToRgbLong 'DividerBlue'
+                $isSectionMark = ($trimmed -match '^(第[0-9０-９]+课时|拓展)$')
+                if ($isSectionMark) {
+                    $textRange.Font.Color.RGB = Resolve-ColorSpecToRgbLong 'DividerRed'
+                } else {
+                    $textRange.Font.Color.RGB = Resolve-ColorSpecToRgbLong 'DividerBlue'
+                }
             }
             # Decorative voice matching the special pages: 华文行楷 for the
             # big standalone title, sized up from the old 54pt 雅黑 baseline.

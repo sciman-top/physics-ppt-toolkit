@@ -203,16 +203,17 @@ function Get-MediaExtension { param([string]$Part)
     return $extension
 }
 function Get-CanonicalMediaText { param($MediaEntries)
-    (@($MediaEntries | ForEach-Object {
+    (@($MediaEntries | Where-Object { $null -ne $_ } | ForEach-Object {
         '{0}|{1}|{2}' -f (Get-MediaExtension $_.part), $_.sha256, $_.length
     } | Sort-Object) -join "`n")
 }
 function Get-CanonicalRelationshipText { param($RelationshipEntries, $MediaEntries)
     $mediaHashByPart = @{}
     foreach ($media in @($MediaEntries)) {
+        if ($null -eq $media) { continue }
         $mediaHashByPart[[string]$media.part] = [string]$media.sha256
     }
-    (@($RelationshipEntries | ForEach-Object {
+    (@($RelationshipEntries | Where-Object { $null -ne $_ } | ForEach-Object {
         $target = [string]$_.target
         # Resolve only internal targets relative to the owning part. External
         # URLs must stay literal even when their leaf matches packaged media.
@@ -226,8 +227,8 @@ function Get-CanonicalRelationshipText { param($RelationshipEntries, $MediaEntri
 }
 $beforePackage = Get-SnapshotProperty $before 'package'
 $afterPackage = Get-SnapshotProperty $after 'package'
-Compare-Value $rows 'package.relationships' (Get-CanonicalRelationshipText (Get-SnapshotProperty $beforePackage 'relationships') (Get-SnapshotProperty $beforePackage 'media')) (Get-CanonicalRelationshipText (Get-SnapshotProperty $afterPackage 'relationships') (Get-SnapshotProperty $afterPackage 'media')) 'Blocker'
-Compare-Value $rows 'package.media' (Get-CanonicalMediaText (Get-SnapshotProperty $beforePackage 'media')) (Get-CanonicalMediaText (Get-SnapshotProperty $afterPackage 'media')) 'Blocker'
+Compare-Value $rows 'package.relationships' (Get-CanonicalRelationshipText (Get-SnapshotList $beforePackage 'relationships') (Get-SnapshotList $beforePackage 'media')) (Get-CanonicalRelationshipText (Get-SnapshotList $afterPackage 'relationships') (Get-SnapshotList $afterPackage 'media')) 'Blocker'
+Compare-Value $rows 'package.media' (Get-CanonicalMediaText (Get-SnapshotList $beforePackage 'media')) (Get-CanonicalMediaText (Get-SnapshotList $afterPackage 'media')) 'Blocker'
 
 $differenceArray = @($rows.ToArray())
 $blockerCount = @($differenceArray | Where-Object { $_.kind -eq 'Blocker' }).Count

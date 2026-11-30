@@ -17,6 +17,11 @@ Stop with `ReviewUnavailable` if pages cannot be paired exactly. Do not silently
 
 Inspect every page pair at full size. A contact sheet may help navigation but is not sufficient evidence.
 
+When the packet was generated with `-EnableOdiff`:
+
+- Pages marked `diffStatus: "Identical"` (`needsAiReview: false`) have byte/pixel-verified zero visual change and may be recorded as `Passed` with evidence `"odiff verified identical (0.0% pixel diff)"` without speculative inspection.
+- For pages with `needsAiReview: true`, inspect **all three images together** when `diffImage` is present (`sourceImage`, `normalizedImage`, and `diffImage`) so attention focuses directly on highlighted change regions rather than guessing across the full slide.
+
 Only judge regressions introduced by normalization:
 
 - new wrapping or changed line breaks;

@@ -27,6 +27,10 @@ reports/**
 *.formula-svg.pptx
 *.visual-fixed.pptx
 
+# Real courseware sample assets stay local-only (tracked ones were removed in e05260b);
+# do not push oversized samples to the remote.
+PPTX/*.pptx
+
 # Local portable tool downloads and unpacked caches
 tools/vendor/_downloads/
 

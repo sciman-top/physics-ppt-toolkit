@@ -25,12 +25,15 @@
   delivery folder with a per-shape CSV report and an original backup.
 
 .EXAMPLE
-  .\Apply-PptxHighlightBoxStyle.ps1 -PptxPath reports\...\13.3比热容（王耀强）.normalized.brand.pptx
+  $inputPptx = 'D:\课件\待处理课件.normalized.brand.pptx'
+  .\Apply-PptxHighlightBoxStyle.ps1 -PptxPath $inputPptx
 #>
 
 [CmdletBinding()]
 param(
-    [string]$PptxPath = '',
+    [Parameter(Mandatory = $true)]
+    [ValidateNotNullOrEmpty()]
+    [string]$PptxPath,
     [string]$OutputRoot = '',
     # Chain-in-place mode (workflow -HighlightBox): write the styled copy to
     # this exact path inside the caller's delivery tree instead of claiming a
@@ -46,9 +49,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'tools\PhysicsPpt.Common.ps1')
 
-if ([string]::IsNullOrWhiteSpace($PptxPath)) {
-    $PptxPath = Join-Path $root 'PPTX\13.3比热容（王耀强）.pptx'
-}
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $OutputRoot = Join-Path $root 'reports'
 }
@@ -286,42 +286,6 @@ function Set-HighlightBoxStyle {
                 $Shape.AutoShapeType = $script:MsoShapeRoundedRectangle
             }
             if ($Shape.Adjustments.Count -ge 1) { $Shape.Adjustments.Item(1) = $CornerRadiusAdj }
-            # The standard radius can push borderline author text past its wrap
-            # threshold: a roundRect's preset text rectangle insets by the
-            # corner radius, and a two-character inherited-size label (视频)
-            # measured ~0.3pt of slack — adj 0.08958 kept it on one line while
-            # adj 0.1 wrapped it, overflowing the box (17.1 slides 14/20).
-            # PowerPoint-measure the live layout and restore the author radius
-            # when the standard one breaks the text fit; text integrity beats
-            # the cosmetic radius standard, and the restore is idempotent
-            # (a re-run re-wraps, re-detects, and re-restores the same value).
-            $radiusRestoredForTextFit = $false
-            # Probe families the standard radius NEWLY threatens, besides the
-            # classic authored radius that differs from the standard one: a
-            # rectangle just converted to a roundRect (no author radius
-            # exists) and an author roundRect pinned at adj 0. A roundRect's
-            # text rectangle insets by the corner radius, so all three can
-            # overflow where the author geometry did not.
-            $convertedFromRectangle = ([int]$before.AutoShapeType -eq $script:MsoShapeRectangle)
-            if (($before.CornerAdj -gt 0 -and [Math]::Abs([double]$before.CornerAdj - $CornerRadiusAdj) -gt 0.001) -or
-                    $convertedFromRectangle -or $before.CornerAdj -eq 0) {
-                $fitProbe = $Shape.TextFrame.TextRange
-                $boundHeight = [double]$fitProbe.BoundHeight
-                $frameTextHeight = [double]$Shape.Height - [double]$Shape.TextFrame.MarginTop - [double]$Shape.TextFrame.MarginBottom
-                if ($boundHeight -gt $frameTextHeight + 1.0) {
-                    if ($convertedFromRectangle) {
-                        # No author radius to restore: revert the conversion
-                        # so the author rectangle survives the style pass.
-                        # Idempotent — a re-run converts again, detects the
-                        # same overflow, and reverts again.
-                        $Shape.AutoShapeType = $script:MsoShapeRectangle
-                        $script:conversionRevertedForTextFit = $true
-                    } else {
-                        $Shape.Adjustments.Item(1) = $before.CornerAdj
-                        $script:radiusRestoredForTextFit = $true
-                    }
-                }
-            }
             $Shape.Fill.ForeColor.RGB = $targetFill
             $Shape.Line.Visible = $script:MsoTrue
             $Shape.Line.ForeColor.RGB = $rgbBorder
@@ -378,6 +342,51 @@ function Set-HighlightBoxStyle {
             # Assigning AutoShapeType renames the default shape name; downstream
             # tooling matches shapes by name across saves, so keep it stable.
             if ([string]$Shape.Name -ne $name0) { $Shape.Name = $name0 }
+            # Text-fit verification runs HERE, against the FINAL frame, both
+            # axes. The earlier probe location (before the fill/line writes)
+            # measured the AutoShapeType-rewritten frame instead of the author
+            # frame this block restores, so a standard radius that only wraps
+            # the text against the author frame shipped as a render-time wrap:
+            # five single-line 19 s33 labels and the 18.4 s6 top box dropped
+            # their last characters below the box (2026-11-09 judge findings).
+            # Probe families the standard radius NEWLY threatens: a rectangle
+            # just converted to a roundRect (no author radius exists) and an
+            # author roundRect pinned at adj 0, besides the classic authored
+            # radius that differs from the standard one. A roundRect's preset
+            # text rectangle insets by the corner radius on each side, so all
+            # three can overflow where the author geometry did not — hence the
+            # horizontal check against the radius-inset width, not just the
+            # classic vertical wrap check (17.1 slides 14/20 precedent).
+            $convertedFromRectangle = ([int]$before.AutoShapeType -eq $script:MsoShapeRectangle)
+            if (($before.CornerAdj -gt 0 -and [Math]::Abs([double]$before.CornerAdj - $CornerRadiusAdj) -gt 0.001) -or
+                    $convertedFromRectangle -or $before.CornerAdj -eq 0) {
+                $fitProbe = $Shape.TextFrame.TextRange
+                $boundHeight = [double]$fitProbe.BoundHeight
+                $boundWidth = [double]$fitProbe.BoundWidth
+                $radiusInset = [double]$Shape.Adjustments.Item(1) * [Math]::Min([double]$Shape.Width, [double]$Shape.Height)
+                $frameTextHeight = [double]$Shape.Height - [double]$Shape.TextFrame.MarginTop - [double]$Shape.TextFrame.MarginBottom
+                $frameTextWidth = [double]$Shape.Width - [double]$Shape.TextFrame.MarginLeft - [double]$Shape.TextFrame.MarginRight - (2.0 * $radiusInset)
+                if (($boundHeight -gt $frameTextHeight + 1.0) -or ($boundWidth -gt $frameTextWidth + 1.0)) {
+                    if ($convertedFromRectangle) {
+                        # No author radius to restore: revert the conversion
+                        # so the author rectangle survives the style pass.
+                        # Idempotent — a re-run converts again, detects the
+                        # same overflow, and reverts again.
+                        $Shape.AutoShapeType = $script:MsoShapeRectangle
+                        $script:conversionRevertedForTextFit = $true
+                    } else {
+                        $Shape.Adjustments.Item(1) = $before.CornerAdj
+                        $script:radiusRestoredForTextFit = $true
+                    }
+                    # The type/radius write rewrote the bounding box again:
+                    # restore the author frame once more, honouring the same
+                    # expansion claim as the first restore.
+                    if (-not $keepLeftWidth -and [Math]::Abs([double]$Shape.Left - $left0) -gt 0.1) { $Shape.Left = $left0 }
+                    if ([Math]::Abs([double]$Shape.Top - $top0) -gt 0.1) { $Shape.Top = $top0 }
+                    if (-not $keepLeftWidth -and [Math]::Abs([double]$Shape.Width - $width0) -gt 0.1) { $Shape.Width = $width0 }
+                    if ([Math]::Abs([double]$Shape.Height - $height0) -gt 0.1) { $Shape.Height = $height0 }
+                }
+            }
         } | Out-Null
     } catch {
         $script:counters.Failed++
@@ -427,7 +436,13 @@ try {
     for ($i = 1; $i -le $slideCount; $i++) {
         $slide = Invoke-WithComRetry -Action { $presentation.Slides.Item($i) }
         try {
-            $shapes = Invoke-WithComRetry -Action { $slide.Shapes }
+            # The comma preserves the COM collection identity through the
+            # retry wrapper: `& $Action` unrolls an enumerable COM Shapes
+            # collection into a 0-based object[], and the 1-based
+            # $shapes.Item($j) loop then reads shapes off-by-one and dies
+            # with "Index was outside the bounds of the array" on the last
+            # iteration (2026-11-05, 17.1 v4).
+            $shapes = Invoke-WithComRetry -Action { , $slide.Shapes }
             $shapeCount = Invoke-WithComRetry -Action { $shapes.Count }
             for ($j = 1; $j -le $shapeCount; $j++) {
                 $shape = Invoke-WithComRetry -Action { $shapes.Item($j) }

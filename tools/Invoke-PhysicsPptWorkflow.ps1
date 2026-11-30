@@ -2561,6 +2561,118 @@ function Invoke-FormulaOmmlArtifacts {
             }
         }
 
+        # --- whitelist ink guard (shrink-only) ---
+        # OMML laid out inside the author's own textbox renders wider/taller
+        # than the upright CJK text it replaced: 18.2 shipped R= answer chips
+        # whose Cambria ink crossed into the author's 55Ω boxes, and an R=
+        # row whose taller ink closed onto the P= row below (the 6pt box
+        # overlap the author's small text ink had papered over). Whitelist
+        # shapes are author objects, so this guard only shrinks fonts back
+        # toward the author footprint — it never moves the shape.
+        $inkGuardStatus = 'SkippedNoInsert'
+        $inkGuardAdjustedCount = 0
+        $inkGuardError = ''
+        $inkGuardReport = Join-Path $fileReviewDir 'formula-omml-ink-guard.csv'
+        if ($applyStatus -eq 'Completed' -and $insertedCount -gt 0 -and (Test-Path -LiteralPath $applyReport) -and (Test-Path -LiteralPath $outputPptx)) {
+            try {
+                $guardTargets = @(@(Import-Csv -LiteralPath $applyReport -Encoding UTF8) |
+                    Where-Object { $_.Issue -eq 'FormulaOmmlInserted' } |
+                    ForEach-Object {
+                        $guardIdMatch = [regex]::Match([string]$_.Details, 'shapeId=(\d+)')
+                        if (-not $guardIdMatch.Success -or [int]$guardIdMatch.Groups[1].Value -le 0) {
+                            throw ("Whitelist apply report row carries no usable shapeId; the ink guard cannot target shapes safely: slide={0} shape={1}" -f $_.Slide, $_.Shape)
+                        }
+                        [pscustomobject]@{ Slide = [int]$_.Slide; ShapeId = [int]$guardIdMatch.Groups[1].Value; Name = [string]$_.Shape }
+                    } |
+                    Sort-Object Slide, ShapeId -Unique)
+                if ($guardTargets.Count -gt 0) {
+                    $guardMeasurements = Measure-FormulaShapeRenderBoundsByName -PptxPath $outputPptx -Targets $guardTargets
+                    $unmeasured = @(@($guardMeasurements) | Where-Object { [double]$_.TextBoundHeightPt -lt 0 })
+                    if ($unmeasured.Count -gt 0) {
+                        throw ("Ink guard could not measure in PowerPoint: {0}" -f (($unmeasured | ForEach-Object { 'slide={0} {1}' -f $_.Slide, $_.Name }) -join '; '))
+                    }
+                    $guardSlideNumbers = @(@($guardMeasurements) | ForEach-Object { [int]$_.Slide } | Sort-Object -Unique)
+                    $guardSlideW = [double]$guardMeasurements[0].SlideWidthPt
+                    $guardSlideH = [double]$guardMeasurements[0].SlideHeightPt
+                    $guardPartMap = $null
+                    $guardPartMapZip = [System.IO.Compression.ZipFile]::Open([System.IO.Path]::GetFullPath($outputPptx), [System.IO.Compression.ZipArchiveMode]::Read)
+                    try { $guardPartMap = Get-PresentationOrderSlidePartMap -Zip $guardPartMapZip } finally { $guardPartMapZip.Dispose() }
+                    $guardReportRows = New-Object System.Collections.Generic.List[object]
+                    $guardResolved = $false
+                    foreach ($round in 1..2) {
+                        $guardSiblings = Get-FormulaSlideSiblingRects -PptxPath $outputPptx -PartByPresentationOrder $guardPartMap -SlideNumbers $guardSlideNumbers
+                        $guardPlan = Get-FormulaOmmlCollisionPlan -Measurements $guardMeasurements -SiblingRects $guardSiblings `
+                            -SlideWidthPt $guardSlideW -SlideHeightPt $guardSlideH -ShrinkOnly -InkAnchoredLeft
+                        foreach ($planRow in @($guardPlan)) {
+                            $guardReportRows.Add([pscustomobject]@{
+                                Round = $round
+                                Slide = $planRow.Slide
+                                Shape = $planRow.Shape
+                                ShapeId = $planRow.ShapeId
+                                Neighbor = $planRow.Neighbor
+                                NeighborKind = $planRow.NeighborKind
+                                OverlapPt = $planRow.OverlapPt
+                                Action = $planRow.Action
+                                NewSizePt = $planRow.NewSizePt
+                                Status = if ([string]$planRow.Action -eq 'Unresolved') { 'Unresolved' } else { 'Planned' }
+                                Reason = $planRow.Reason
+                            }) | Out-Null
+                        }
+                        if (@($guardPlan).Count -eq 0) { $guardResolved = $true; break }
+                        if (@(@($guardPlan) | Where-Object { [string]$_.Action -eq 'Unresolvable' }).Count -gt 0) { break }
+                        $null = Repair-FormulaOmmlShapeGeometry -PptxPath $outputPptx -Plans @($guardPlan)
+                        $guardMeasurements = Measure-FormulaShapeRenderBoundsByName -PptxPath $outputPptx -Targets $guardTargets
+                    }
+                    if (-not $guardResolved) {
+                        $guardSiblings = Get-FormulaSlideSiblingRects -PptxPath $outputPptx -PartByPresentationOrder $guardPartMap -SlideNumbers $guardSlideNumbers
+                        $guardPlan = Get-FormulaOmmlCollisionPlan -Measurements $guardMeasurements -SiblingRects $guardSiblings `
+                            -SlideWidthPt $guardSlideW -SlideHeightPt $guardSlideH -ShrinkOnly -InkAnchoredLeft
+                        foreach ($planRow in @($guardPlan)) {
+                            $guardReportRows.Add([pscustomobject]@{
+                                Round = 'final'
+                                Slide = $planRow.Slide
+                                Shape = $planRow.Shape
+                                Neighbor = $planRow.Neighbor
+                                NeighborKind = $planRow.NeighborKind
+                                OverlapPt = $planRow.OverlapPt
+                                Action = $planRow.Action
+                                NewSizePt = $planRow.NewSizePt
+                                Status = 'Unresolved'
+                                Reason = $planRow.Reason
+                            }) | Out-Null
+                        }
+                        if (@($guardPlan).Count -gt 0) {
+                            throw ("Whitelist OMML ink still collides with siblings after the shrink rounds: {0}" -f (($guardPlan | ForEach-Object { 'slide={0} {1} vs {2} ({3:N1}pt)' -f $_.Slide, $_.Shape, $_.Neighbor, $_.OverlapPt }) -join '; '))
+                        }
+                    }
+                    Write-Utf8BomCsv -InputObject $guardReportRows.ToArray() -Path $inkGuardReport
+                    $inkGuardAdjustedCount = @($guardReportRows | Where-Object { [string]$_.Action -eq 'Shrink' }).Count
+                    $inkGuardStatus = 'Completed'
+                }
+            } catch {
+                $inkGuardStatus = 'Failed'
+                $inkGuardError = $_.Exception.Message
+                # Persist the failure itself: a lost error message (the v9
+                # first run died upstream before the manifest landed) is not
+                # diagnosable after the fact.
+                try {
+                    $guardFailureRows = @([pscustomobject]@{
+                        Round = 'guard'
+                        Slide = ''
+                        Shape = ''
+                        Neighbor = ''
+                        NeighborKind = ''
+                        OverlapPt = ''
+                        Action = 'GuardFailed'
+                        NewSizePt = ''
+                        Status = 'Failed'
+                        Reason = $inkGuardError
+                    })
+                    Write-Utf8BomCsv -InputObject $guardFailureRows -Path $inkGuardReport
+                } catch { }
+            }
+        }
+
         if (-not [string]::IsNullOrWhiteSpace($outputPptx) -and (Test-Path -LiteralPath $outputPptx)) {
             if ([string]::IsNullOrWhiteSpace($dotnet)) {
                 $validatorStatus = 'SkippedDotNetMissing'
@@ -2642,6 +2754,9 @@ function Invoke-FormulaOmmlArtifacts {
         } elseif ($applyIssueCount -gt 0) {
             $automationGateStatus = 'Failed'
             $automationGateReason = "OMML apply report has $applyIssueCount issue(s)."
+        } elseif ($inkGuardStatus -eq 'Failed') {
+            $automationGateStatus = 'Failed'
+            $automationGateReason = "Whitelist ink guard failed: $inkGuardError"
         } elseif ($validatorStatus -ne 'Completed' -or $openXmlErrorCount -gt 0) {
             $automationGateStatus = 'Failed'
             $automationGateReason = "Open XML validator status is $validatorStatus with $openXmlErrorCount error(s)."
@@ -2676,6 +2791,10 @@ function Invoke-FormulaOmmlArtifacts {
             fileCandidateCount = $fileCandidateCount
             insertedCount = $insertedCount
             applyIssueCount = $applyIssueCount
+            inkGuardStatus = $inkGuardStatus
+            inkGuardAdjustedCount = $inkGuardAdjustedCount
+            inkGuardReport = if (Test-Path -LiteralPath $inkGuardReport) { $inkGuardReport } else { $null }
+            inkGuardError = $inkGuardError
             validatorJson = if (Test-Path -LiteralPath $validatorJson) { $validatorJson } else { $null }
             validatorStatus = $validatorStatus
             validatorError = $validatorError
@@ -2708,6 +2827,20 @@ function Invoke-FormulaOmmlArtifacts {
     }
 
     $result.files = @($items.ToArray())
+    # Aggregate with a plain foreach: wrapping the List[object] in @() inside
+    # an expression trips the pwsh 7.6+ binder ("Argument types do not
+    # match", powershell-76-binder-gotchas) and crashed the 18.2 v9 chain.
+    $failedGuardCount = 0
+    $completedGuardCount = 0
+    $inkGuardAdjustedSum = 0
+    foreach ($item in $items) {
+        $guardItemStatus = [string](Get-ObjectPropertyValue -Object $item -PropertyName 'inkGuardStatus' -DefaultValue '')
+        if ($guardItemStatus -eq 'Failed') { $failedGuardCount++ }
+        if ($guardItemStatus -eq 'Completed') { $completedGuardCount++ }
+        $inkGuardAdjustedSum += [int](Get-ObjectPropertyValue -Object $item -PropertyName 'inkGuardAdjustedCount' -DefaultValue 0)
+    }
+    $result.inkGuardStatus = if ($failedGuardCount -gt 0) { 'Failed' } elseif ($completedGuardCount -gt 0) { 'Completed' } else { 'SkippedNoInsert' }
+    $result.inkGuardAdjustedCount = $inkGuardAdjustedSum
     return [pscustomobject]$result
 }
 

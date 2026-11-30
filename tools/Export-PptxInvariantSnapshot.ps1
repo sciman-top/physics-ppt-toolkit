@@ -94,10 +94,12 @@ function Get-SafeComProperty {
 }
 
 function Get-RunFormatFingerprint {
-    # Per-run color/bold fingerprint. Font family and size are legitimately
-    # rewritten by normalization and stay out of the fingerprint, but the
-    # author's emphasis colors and bold runs are protected semantics: a copy
-    # that flipped red to black must show up as a blocker even though the
+    # Per-character color fingerprint. Font family, size, and bold weight are
+    # legitimately rewritten by normalization and stay out of the fingerprint:
+    # bold unification is a designed step since 2026-11-05 (classroom
+    # projection legibility — every run renders bold and the emphasis channel
+    # is color). The author's emphasis colors remain protected semantics: a
+    # copy that flipped red to black must show up as a blocker even though the
     # text content is unchanged (18.2 emphasis-color incident).
     param($Shape, [ref]$ReadFailed)
     try {
@@ -109,11 +111,9 @@ function Get-RunFormatFingerprint {
                 if ([string]::IsNullOrWhiteSpace($text)) { continue }
                 $color = ''
                 try { $color = ('{0:X6}' -f ($run.Font.Fill.ForeColor.RGB -band 0xFFFFFF)) } catch { $color = 'inherit' }
-                $bold = ''
-                try { $bold = [string]$run.Font.Bold } catch { $bold = '?' }
                 foreach ($character in $text.ToCharArray()) {
                     if (-not [char]::IsWhiteSpace($character)) {
-                        [void]$formats.Append(("{0:X4}:{1}|{2};" -f [int]$character, $color, $bold))
+                        [void]$formats.Append(("{0:X4}:{1};" -f [int]$character, $color))
                     }
                 }
             }
@@ -121,7 +121,7 @@ function Get-RunFormatFingerprint {
         if ($formats.Length -eq 0) { return $null }
         # Character positions survive run splitting and soft line wrapping;
         # a set of colors alone cannot detect swapped emphasis positions.
-        return ('v2:' + (Get-TextSha256Hex -Text $formats.ToString()))
+        return ('v3:' + (Get-TextSha256Hex -Text $formats.ToString()))
     } catch {
         $ReadFailed.Value = $true
         return $null

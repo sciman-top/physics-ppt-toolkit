@@ -10,9 +10,10 @@
   keeps the original block verbatim for older viewers. Targeted carriers are Equation.*
   OLE graphicFrames and — for explicit GoldSet rows — top-level formula bitmaps
   (Carrier 'Picture'; the Fallback keeps the original p:pic).
-  Run properties are restyled to the deck's native math convention (m:nor, role-based
-  italic posture, configured fonts, main/subscript colors, explicit size). The source PPTX
-  is never modified.
+  Run properties are restyled to the deck's native math convention (no m:nor so the
+  math engine renders true math italics like the deck's own Office formulas, bold
+  weight per the deck convention, role-based posture, configured fonts, main/subscript
+  colors, explicit size). The source PPTX is never modified.
 
 .PARAMETER InputPath
   Source .pptx file.
@@ -246,14 +247,20 @@ function Convert-OmmlFragmentDocument {
     $ns = New-SlideXmlNamespaceManager -Document $frag
 
     foreach ($run in @($frag.SelectNodes('//m:r', $ns))) {
+        # m:nor ("normal text") is deliberately NOT emitted: it disables the
+        # math engine's italic styling and renders runs as plain italic text,
+        # which reads as a Times-like paste instead of an Office formula
+        # (2026-11-05 user acceptance on 17.4 v2). The deck's own native
+        # formulas carry no m:nor either (17.4 slide15 measured nor=0), so
+        # dropping it matches the deck convention and lets variables render
+        # with true math italics.
+        foreach ($staleNor in @($run.SelectNodes('./m:rPr/m:nor', $ns))) {
+            $null = $staleNor.ParentNode.RemoveChild($staleNor)
+        }
         $mRPr = $run.SelectSingleNode('./m:rPr', $ns)
         if ($null -eq $mRPr) {
             $mRPr = $frag.CreateElement('m', 'rPr', $script:NsM)
             $null = $run.PrependChild($mRPr)
-        }
-        if ($null -eq $mRPr.SelectSingleNode('./m:nor', $ns)) {
-            $nor = $frag.CreateElement('m', 'nor', $script:NsM)
-            $null = $mRPr.PrependChild($nor)
         }
         $aRPr = $run.SelectSingleNode('./a:rPr', $ns)
         if ($null -eq $aRPr) {
@@ -276,11 +283,13 @@ function Convert-OmmlFragmentDocument {
         $runSize = $SizePt * 100
         if ($isSubscript) { $runSize = [Math]::Max(800, [int][Math]::Round($runSize * 0.72)) }
         $aRPr.SetAttribute('sz', ([string]$runSize))
-        # MathType's Chinese subscripts and operators are upright regular glyphs;
-        # forcing every OMML run bold makes the replacement wider than the
-        # original OLE tight box (especially Q_放 / Q_吸). Keep the variable
-        # posture role-based, but preserve regular weight for every run.
-        $aRPr.SetAttribute('b', '0')
+        # Bold weight follows the deck convention: the deck's own native
+        # formulas render bold italic Cambria Math (17.4 slide15 measured
+        # b=1 i=1 on every run) and 2026-11-05 user acceptance explicitly
+        # asked for bold formulas. The width pressure this creates against
+        # the original OLE tight box is owned by the batch size-fit step,
+        # which shrinks the run sizes until the layout fits again.
+        $aRPr.SetAttribute('b', '1')
         $aRPr.SetAttribute('i', $(if ($role -eq 'Variable') { '1' } else { '0' }))
 
         $hex = $MainHex
@@ -375,7 +384,6 @@ function New-OleReplacementAlternateContent {
         if ([int64]($target.X + $target.Cx) -gt $maxX) { $maxX = [int64]($target.X + $target.Cx) }
         if ([int64]($target.Y + $target.Cy) -gt $maxY) { $maxY = [int64]($target.Y + $target.Cy) }
     }
-
     $alternate = $SlideDocument.CreateElement('mc', 'AlternateContent', $script:NsMc)
     $null = $alternate.SetAttribute('xmlns:a14', $script:NsA14)
     $choice = $SlideDocument.CreateElement('mc', 'Choice', $script:NsMc)
@@ -414,17 +422,16 @@ function New-OleReplacementAlternateContent {
 
     $txBody = $SlideDocument.CreateElement('p', 'txBody', $script:NsP)
     $bodyPr = $SlideDocument.CreateElement('a', 'bodyPr', $script:NsA)
-    $null = $bodyPr.SetAttribute('wrap', 'square')
+    # wrap=none: the box is pre-sized for the natural OMML layout — wrapping
+    # a display formula into the compact OLE box re-laid it into multiple
+    # lines and triggered the shrink-to-tiny regression (2026-11-06).
+    $null = $bodyPr.SetAttribute('wrap', 'none')
     $null = $bodyPr.SetAttribute('lIns', '0')
     $null = $bodyPr.SetAttribute('tIns', '0')
     $null = $bodyPr.SetAttribute('rIns', '0')
     $null = $bodyPr.SetAttribute('bIns', '0')
     $null = $bodyPr.SetAttribute('anchor', 'ctr')
     $null = $bodyPr.SetAttribute('rtlCol', '0')
-    # Native OMML glyph metrics can be a few percent wider than the original
-    # MathType OLE bitmap. Normal autofit keeps the original tight box and
-    # applies only the minimum shrink needed for a converted segment.
-    $null = $bodyPr.AppendChild($SlideDocument.CreateElement('a', 'normAutofit', $script:NsA))
     $null = $txBody.AppendChild($bodyPr)
     $null = $txBody.AppendChild($SlideDocument.CreateElement('a', 'lstStyle', $script:NsA))
     $para = $SlideDocument.CreateElement('a', 'p', $script:NsA)
