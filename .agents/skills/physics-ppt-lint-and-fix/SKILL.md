@@ -26,9 +26,14 @@ Build once (or run via `dotnet run --project src/PptKit.Cli -c Release --`):
    - Never overwrites `<src.pptx>`.
    - Reopens `<dst.pptx>` from disk to run invariant checks (slide count, geometry `a:xfrm`, text, animation `spid`, relationships) and post-apply `lint`.
    - Always follow with PowerPoint PDF/PNG rendering and visual review for any text/font/bold changes because rendering reflow cannot be proven by XML alone.
-4. **Regenerate human-readable rule coverage index from JSON truth**:
+4. **Pure OpenXML brand visual refresh (Cover/End/Resource/LinkHub + Divider 80pt 华文行楷 + Content badge cleanup)**:
+   ```powershell
+   dotnet run --project src/PptKit.Cli -c Release -- brand-refresh --input "<src.pptx>" --output "<brand.pptx>" --json "<brand-report.json>"
+   ```
+5. **Regenerate human-readable rule coverage index or source template from JSON truth**:
    ```powershell
    dotnet run --project src/PptKit.Cli -c Release -- export-rules-doc
+   dotnet run --project src/PptKit.Cli -c Release -- export-template
    ```
 
 ## Interpreting Five-State Results

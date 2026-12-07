@@ -43,7 +43,7 @@ public static class InvariantExtractor
         for (var i = 0; i < slideParts.Count; i++)
         {
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var hidden = xdoc.Root?.Attribute("show")?.Value ?? "1";
 
             var animSpids = xdoc.Descendants(OpenXmlNamespaces.P + "timing")

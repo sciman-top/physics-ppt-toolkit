@@ -81,21 +81,56 @@ public static class SlideRoleClassifier
         if (string.Equals(bgHex, "000000", StringComparison.OrdinalIgnoreCase) || hasVideoMedia)
             return SlideRole.Video;
 
-        var hasPictures = visualElements.Any(e => e.Name == OpenXmlNamespaces.P + "pic");
-        var textShapes = visualElements
+        var hasDisqualifyingMediaOrObjects = visualElements.Any(e =>
+        {
+            if (e.Name == OpenXmlNamespaces.P + "pic")
+            {
+                var picName = e.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault()?.Attribute("name")?.Value ?? string.Empty;
+                return !string.Equals(picName, "sciman-brand-icon", StringComparison.OrdinalIgnoreCase);
+            }
+            return e.Name == OpenXmlNamespaces.P + "grpSp" || e.Name == OpenXmlNamespaces.P + "graphicFrame";
+        });
+
+        var nonEmptyTextShapes = visualElements
             .Where(e => e.Name == OpenXmlNamespaces.P + "sp")
-            .Select(e => string.Concat(e.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value)).Trim())
-            .Where(t => !string.IsNullOrEmpty(t))
+            .Select(e => new
+            {
+                Element = e,
+                Text = string.Concat(e.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value)).Trim()
+            })
+            .Where(x => !string.IsNullOrEmpty(x.Text))
             .ToList();
 
-        if (!hasPictures && textShapes.Count == 1)
+        if (!hasDisqualifyingMediaOrObjects && nonEmptyTextShapes.Count == 1)
         {
-            var single = textShapes[0];
-            if (single.Length <= 20 &&
-                (System.Text.RegularExpressions.Regex.IsMatch(single, @"^第[一二三四五六七八九十\d]+课时")
-                 || DividerExactPatterns.Contains(single, StringComparer.Ordinal)))
+            var shapeInfo = nonEmptyTextShapes[0];
+            var single = shapeInfo.Text;
+            var paragraphs = shapeInfo.Element.Descendants(OpenXmlNamespaces.A + "p")
+                .Where(p => !string.IsNullOrWhiteSpace(string.Concat(p.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value))))
+                .ToList();
+            var hasBullets = paragraphs.Any(p =>
             {
-                return SlideRole.Divider;
+                var pPr = p.Element(OpenXmlNamespaces.A + "pPr");
+                if (pPr is null) return false;
+                return pPr.Element(OpenXmlNamespaces.A + "buChar") is not null
+                    || pPr.Element(OpenXmlNamespaces.A + "buAutoNum") is not null;
+            });
+
+            var hasSentencePunctuation = System.Text.RegularExpressions.Regex.IsMatch(single, @"[，。；！？,;\?!]");
+            var hasNumericUnitProse = System.Text.RegularExpressions.Regex.IsMatch(single, @"\d+(?:\.\d+)?\s*(?:kg|g|m|cm|mm|km|s|min|h|N|Pa|J|W|V|A|Ω|℃|°C|Hz)\b");
+
+            if (single.Length <= 20 && paragraphs.Count <= 3 && !hasBullets && !hasSentencePunctuation && !hasNumericUnitProse)
+            {
+                var cjkCount = single.Count(c => c >= '\u4E00' && c <= '\u9FFF');
+                var isCjkHeadline = cjkCount >= 2 && single.Length <= 16;
+                var isFormulaDivider = single.Length <= 6
+                    && System.Text.RegularExpressions.Regex.IsMatch(single, @"[=·•×]");
+                if (isCjkHeadline || isFormulaDivider
+                    || System.Text.RegularExpressions.Regex.IsMatch(single, @"^第[一二三四五六七八九十\d０-９]+课时")
+                    || DividerExactPatterns.Contains(single, StringComparer.Ordinal))
+                {
+                    return SlideRole.Divider;
+                }
             }
         }
 

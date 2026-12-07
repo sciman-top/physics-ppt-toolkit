@@ -125,6 +125,7 @@ param(
     [switch]$DisableAdvanceOnClick,
     [switch]$KeepAdvanceOnClick,
     [switch]$FullSelfCheck,
+    [switch]$LegacyComEngine,
 
     [ValidateRange(1, 100)]
     [int]$FormulaOmmlMaxItems = 100
@@ -1390,6 +1391,8 @@ function Write-Summary {
     $lines.Add('')
     $lines.Add("- 生成时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
     $lines.Add("- 模式：$Mode")
+    $writeEngineLabel = [string](Get-ObjectPropertyValue -Object $Manifest -PropertyName 'writeEngine' -DefaultValue 'LegacyCom')
+    $lines.Add("- 写回引擎：$writeEngineLabel")
     $formulaProcessing = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'formulaProcessing' -DefaultValue $null
     if ($null -ne $formulaProcessing) {
         $lines.Add("- 公式处理模式：$(Get-ObjectPropertyValue -Object $formulaProcessing -PropertyName 'effectiveMode' -DefaultValue 'Unknown')")
@@ -1992,25 +1995,167 @@ function Invoke-VisualAuditArtifacts {
     return @($items.ToArray())
 }
 
+function Resolve-PptKitCliBinary {
+    param([string]$RepoRoot)
+    $dotnetCmd = Get-Command 'dotnet' -ErrorAction SilentlyContinue
+    if ($null -eq $dotnetCmd) {
+        throw 'dotnet CLI not found; install .NET 10 SDK or pass -LegacyComEngine for legacy PowerPoint COM fallback.'
+    }
+    $cliProj = Join-Path $RepoRoot 'src\PptKit.Cli\PptKit.Cli.csproj'
+    $cliDll = Join-Path $RepoRoot 'src\PptKit.Cli\bin\Release\net10.0\pptkit.dll'
+    if (-not (Test-Path -LiteralPath $cliDll -PathType Leaf)) {
+        if (-not (Test-Path -LiteralPath $cliProj -PathType Leaf)) {
+            throw "PptKit CLI project not found: $cliProj"
+        }
+        Write-Host '  building PptKit.Cli (Release)...'
+        & $dotnetCmd.Source build $cliProj -c Release --nologo --verbosity minimal | Out-Host
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $cliDll -PathType Leaf)) {
+            throw "Failed to build PptKit.Cli (exit $LASTEXITCODE)."
+        }
+    }
+    return [pscustomobject]@{
+        Dotnet = $dotnetCmd.Source
+        Dll = $cliDll
+    }
+}
+
+function Invoke-PptKitNormalizeStage {
+    param(
+        [System.IO.FileInfo[]]$Files,
+        $IdentityMap,
+        [string]$NormalizedDir,
+        [string]$BackupDir,
+        [string]$ReportPath,
+        [string]$AuditRoot,
+        [string]$RepoRoot,
+        [bool]$DisableAdvanceOnClick,
+        [bool]$ExportPdf
+    )
+    $cli = Resolve-PptKitCliBinary -RepoRoot $RepoRoot
+    if (-not (Test-Path -LiteralPath $NormalizedDir)) { New-Item -ItemType Directory -Path $NormalizedDir -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $AuditRoot)) { New-Item -ItemType Directory -Path $AuditRoot -Force | Out-Null }
+
+    $ruleList = New-Object System.Collections.Generic.List[string]
+    if ($DisableAdvanceOnClick) { $ruleList.Add('SLIDE.TRANSITION.ADVANCE_ON_CLICK') | Out-Null }
+    foreach ($r in @('TEXT.FONT.FAMILY', 'TEXT.FONT.SIZE_CAP', 'TEXT.BOLD.VISIBILITY', 'STYLE.DECORATIVE.EFFECTS', 'SYMBOL.GB3102.CELSIUS_SPACE', 'SYMBOL.GB3102.UPRIGHT_UNITS')) {
+        $ruleList.Add($r) | Out-Null
+    }
+    $rulesCsv = ($ruleList.ToArray() -join ',')
+    $reportRows = New-Object System.Collections.Generic.List[object]
+
+    foreach ($file in $Files) {
+        $identity = $IdentityMap[$file.FullName]
+        $safeName = [string]$identity.safeStem
+        $backupTarget = Join-Path $BackupDir ($safeName + $file.Extension)
+        if (-not (Test-Path -LiteralPath $backupTarget)) {
+            Copy-Item -LiteralPath $file.FullName -Destination $backupTarget -Force
+        }
+
+        $outPptx = Join-Path $NormalizedDir ($safeName + '.normalized' + $file.Extension)
+        $applyJson = Join-Path $AuditRoot ($safeName + '.normalize-apply.json')
+        Write-Host ("  pptkit normalize -> {0}" -f (Split-Path -Leaf $outPptx))
+        & $cli.Dotnet $cli.Dll apply --input $file.FullName --output $outPptx --rules $rulesCsv --repo $RepoRoot --json $applyJson | Out-Host
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -ne 0 -or -not (Test-Path -LiteralPath $outPptx -PathType Leaf) -or -not (Test-Path -LiteralPath $applyJson -PathType Leaf)) {
+            $reportRows.Add([pscustomobject]@{
+                File = $file.Name
+                FilePath = $file.FullName
+                Slide = 0
+                Shape = '(presentation)'
+                Issue = 'NormalizeFailed'
+                Details = "PptKit normalize stage failed (exit $exitCode)."
+            }) | Out-Null
+            throw "PptKit normalize stage failed for $($file.Name) (exit $exitCode)."
+        }
+
+        $applyData = Read-JsonObject -Path $applyJson
+        $slideCount = [int](Get-ObjectPropertyValue -Object $applyData.PostApplyLint -PropertyName 'SlideCount' -DefaultValue 0)
+        for ($s = 1; $s -le $slideCount; $s++) {
+            $reportRows.Add([pscustomobject]@{
+                File = $file.Name
+                FilePath = $file.FullName
+                Slide = $s
+                Shape = '(slide)'
+                Issue = 'SlideType'
+                Details = 'ContentOrSpecial(PptKit)'
+            }) | Out-Null
+        }
+
+        foreach ($ruleOutcome in @($applyData.PostApplyLint.Rules)) {
+            $rid = [string]$ruleOutcome.RuleId
+            foreach ($finding in @($ruleOutcome.Findings)) {
+                $statusStr = [string]$finding.Status
+                if ($statusStr -notin @('Violated', 'Indeterminate')) { continue }
+                $mappedIssue = switch ($rid) {
+                    'TEXT.FONT.SIZE_MIN' { 'SmallTextAfterNormalize' }
+                    'FORMULA.CARRIER.NO_ACTIVE_OLE' { 'OleFormulaCarrier' }
+                    default { "PptKit_$statusStr" }
+                }
+                $reportRows.Add([pscustomobject]@{
+                    File = $file.Name
+                    FilePath = $file.FullName
+                    Slide = [int]$finding.SlideNumber
+                    Shape = [string]$finding.ShapeName
+                    Issue = $mappedIssue
+                    Details = ("[{0}] {1}" -f $rid, [string](Get-ObjectPropertyValue -Object $finding -PropertyName 'Details' -DefaultValue ''))
+                }) | Out-Null
+            }
+        }
+
+        $reportRows.Add([pscustomobject]@{
+            File = $file.Name
+            FilePath = $file.FullName
+            Slide = 0
+            Shape = '(presentation)'
+            Issue = 'NormalizedSaved'
+            Details = ("{0} (PptKit OpenXML; planned={1}; applied={2})" -f $outPptx, [int]$applyData.PlannedChangeCount, [int]$applyData.AppliedChangeCount)
+        }) | Out-Null
+
+        if ($ExportPdf) {
+            $pdfPath = Join-Path $NormalizedDir ($safeName + '.normalized.pdf')
+            Write-Host ("  readonly pdf export -> {0}" -f (Split-Path -Leaf $pdfPath))
+            Export-FinalChainPdf -PptxPath $outPptx -PdfPath $pdfPath -FileName $file.Name
+            $reportRows.Add([pscustomobject]@{
+                File = $file.Name
+                FilePath = $file.FullName
+                Slide = 0
+                Shape = '(presentation)'
+                Issue = 'PdfExported'
+                Details = $pdfPath
+            }) | Out-Null
+        }
+    }
+
+    $reportDir = Split-Path -Parent $ReportPath
+    if (-not (Test-Path -LiteralPath $reportDir)) { New-Item -ItemType Directory -Path $reportDir -Force | Out-Null }
+    Write-Utf8BomCsv -Rows @($reportRows.ToArray()) -Path $ReportPath
+}
+
 function Invoke-BrandStageArtifacts {
     # Full-chain stage copies (brand refresh, then highlight-box unification)
-    # written in place under 01_交付物, mirroring the formula OMML stage. The
-    # invariant gate intentionally covers the normalization step only: these
-    # stages change visuals by design and keep their own reports under
-    # 00_检查报告. Stage order matters: visual-audit fixes (when enabled) feed
-    # the brand stage so no fix copy is lost, and the formula stage sources the
-    # final chain copy.
+    # written in place under 01_交付物, mirroring the formula OMML stage. By
+    # default both stages run zero-COM pure OpenXML via PptKit (pass
+    # -LegacyComEngine to fall back to the legacy PowerPoint COM scripts).
     param(
         $Manifest,
         [string]$DeliveryDir,
         [bool]$RunBrand,
-        [bool]$RunHighlight
+        [bool]$RunHighlight,
+        [bool]$UsePptKit = $true,
+        [string]$RepoRoot = '',
+        [string]$AuditRoot = ''
     )
 
     $result = [ordered]@{
         runBrand = $RunBrand
         runHighlight = $RunHighlight
+        engine = $(if ($UsePptKit) { 'PptKit.OpenXml' } else { 'LegacyCom' })
         files = @()
+    }
+    $cli = if ($UsePptKit) { Resolve-PptKitCliBinary -RepoRoot $RepoRoot } else { $null }
+    if ($UsePptKit -and -not [string]::IsNullOrWhiteSpace($AuditRoot) -and -not (Test-Path -LiteralPath $AuditRoot)) {
+        New-Item -ItemType Directory -Path $AuditRoot -Force | Out-Null
     }
     foreach ($file in @($Manifest.files)) {
         $safeName = [string]$file.outputStem
@@ -2058,11 +2203,19 @@ function Invoke-BrandStageArtifacts {
         if ($RunBrand) {
             $brandPptx = Join-Path $DeliveryDir "$safeName.brand$extension"
             Write-Host "  brand refresh -> $(Split-Path -Leaf $brandPptx)"
-            # Out-Host keeps the child's stdout on the console: anything left on
-            # this function's output stream would pollute the returned result
-            # object (pwsh unrolls function output into the caller's value).
-            & $stageHost -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Apply-PptxBrandVisualRefresh.ps1') -PptxPath $current -OutputPath $brandPptx | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Brand refresh stage failed with exit code $LASTEXITCODE" }
+            if ($UsePptKit) {
+                $brandJson = if (-not [string]::IsNullOrWhiteSpace($AuditRoot)) { Join-Path $AuditRoot "$safeName.brand-refresh.json" } else { '' }
+                $brandArgs = @($cli.Dll, 'brand-refresh', '--input', $current, '--output', $brandPptx, '--repo', $RepoRoot)
+                if (-not [string]::IsNullOrWhiteSpace($brandJson)) { $brandArgs += @('--json', $brandJson) }
+                & $cli.Dotnet @brandArgs | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "PptKit brand-refresh stage failed with exit code $LASTEXITCODE" }
+            } else {
+                # Out-Host keeps the child's stdout on the console: anything left on
+                # this function's output stream would pollute the returned result
+                # object (pwsh unrolls function output into the caller's value).
+                & $stageHost -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Apply-PptxBrandVisualRefresh.ps1') -PptxPath $current -OutputPath $brandPptx | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "Brand refresh stage failed with exit code $LASTEXITCODE" }
+            }
             if (-not (Test-Path -LiteralPath $brandPptx)) { throw "Brand refresh produced no output: $brandPptx" }
             $record.brandPptx = $brandPptx
             $current = $brandPptx
@@ -2072,8 +2225,16 @@ function Invoke-BrandStageArtifacts {
             $record.highlightSourcePptxSha256 = Get-FileSha256OrNull -Path $current
             $highlightPptx = Join-Path $DeliveryDir "$safeName.callout$extension"
             Write-Host "  highlight box -> $(Split-Path -Leaf $highlightPptx)"
-            & $stageHost -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Apply-PptxHighlightBoxStyle.ps1') -PptxPath $current -OutputPath $highlightPptx | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Highlight-box stage failed with exit code $LASTEXITCODE" }
+            if ($UsePptKit) {
+                $highlightJson = if (-not [string]::IsNullOrWhiteSpace($AuditRoot)) { Join-Path $AuditRoot "$safeName.highlight-apply.json" } else { '' }
+                $highlightArgs = @($cli.Dll, 'apply', '--rules', 'BOX.HIGHLIGHT.UNIFIED', '--input', $current, '--output', $highlightPptx, '--repo', $RepoRoot)
+                if (-not [string]::IsNullOrWhiteSpace($highlightJson)) { $highlightArgs += @('--json', $highlightJson) }
+                & $cli.Dotnet @highlightArgs | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "PptKit highlight-box stage failed with exit code $LASTEXITCODE" }
+            } else {
+                & $stageHost -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Apply-PptxHighlightBoxStyle.ps1') -PptxPath $current -OutputPath $highlightPptx | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "Highlight-box stage failed with exit code $LASTEXITCODE" }
+            }
             if (-not (Test-Path -LiteralPath $highlightPptx)) { throw "Highlight-box stage produced no output: $highlightPptx" }
             $record.highlightPptx = $highlightPptx
             $current = $highlightPptx
@@ -3208,70 +3369,82 @@ if ($Mode -eq 'CheckOnly' -or ($Mode -ne 'ForceRebuild' -and -not $SkipPreflight
     Write-Host "Step 2/${stepCount}: report-only inspection skipped for fast profile"
 }
 
+$usePptKitWriteEngine = (-not $LegacyComEngine) -and (-not $IncludeReviewArtifacts)
+$pptKitAuditRoot = Join-Path $OutputRoot '17_规则合规审计'
+
 if ($Mode -eq 'CheckOnly') {
     Write-Host "Step 3/${stepCount}: normalization skipped"
     $finalReportPath = $reportOnlyPath
 } else {
-    Write-Host "Step 3/${stepCount}: normalize"
-    $normalizeArgs = @{
-        InputPath = $inputFullPath
-        OutputDir = $normalizedDir
-        Recurse = [bool]$Recurse
-        DisableAdvanceOnClick = [bool]$script:EffectiveDisableAdvanceOnClick
-        NoPdf = (($Mode -eq 'SafeNormalize') -or $BrandRefresh -or $HighlightBox)
-        Force = ($Mode -eq 'ForceRebuild')
-        FilePattern = $FilePattern
-    }
-    if ($IncludeReviewArtifacts) {
-        $normalizeArgs.ImageOutputDir = $imageDir
-    }
-    if ($IncludeReviewArtifacts -and -not $reusePreparedAiEvidence) {
-        # Clear previous page images first: a deck whose slide count shrank would
-        # otherwise leave stale page-NNN.png files that fail the count check.
-        foreach ($file in $files) {
-            $identity = $identityMap[$file.FullName]
-            $fileImageDir = Join-Path $imageDir $identity.safeStem
-            if (Test-Path -LiteralPath $fileImageDir) {
-                Get-ChildItem -LiteralPath $fileImageDir -Filter 'page-*.png' -File -ErrorAction SilentlyContinue | Remove-Item -Force
-            }
+    Write-Host ("Step 3/{0}: normalize ({1})" -f $stepCount, $(if ($usePptKitWriteEngine) { 'PptKit.OpenXml' } else { 'LegacyCom' }))
+    if ($usePptKitWriteEngine) {
+        $exportStage1Pdf = -not (($Mode -eq 'SafeNormalize') -or $BrandRefresh -or $HighlightBox)
+        Invoke-PptKitNormalizeStage -Files $files -IdentityMap $identityMap -NormalizedDir $normalizedDir -BackupDir $backupDir -ReportPath $finalReportPath -AuditRoot $pptKitAuditRoot -RepoRoot $root -DisableAdvanceOnClick ([bool]$script:EffectiveDisableAdvanceOnClick) -ExportPdf $exportStage1Pdf
+        if ($FullChain) {
+            $stageDir = Join-Path $OutputRoot '02_阶段副本'
+            if (-not (Test-Path -LiteralPath $stageDir)) { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null }
         }
-    }
-    # In-process `&` call — same Invoke-WithComRetry scriptblock contract as
-    # the report-only call above.
-    & (Join-Path $PSScriptRoot 'Normalize-PhysicsPpt.ps1') @normalizeArgs
-
-    if (Test-Path -LiteralPath $normalizeReportPath) {
-        Copy-Item -LiteralPath $normalizeReportPath -Destination $finalReportPath -Force
-    }
-    if ($FullChain) {
-        $stageDir = Join-Path $OutputRoot '02_阶段副本'
-        if (-not (Test-Path -LiteralPath $stageDir)) { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null }
-        foreach ($file in $files) {
-            $identity = $identityMap[$file.FullName]
-            $cachePath = Join-Path $normalizedDir ('{0}.normalized{1}.cache.json' -f $identity.safeStem, $file.Extension)
-            if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
-                $cacheTarget = Join-Path $stageDir ([IO.Path]::GetFileName($cachePath))
-                if (Test-Path -LiteralPath $cacheTarget) {
-                    $cacheHash = Get-FileSha256OrNull -Path $cachePath
-                    if ($cacheHash -ne (Get-FileSha256OrNull -Path $cacheTarget)) {
-                        throw "Stage cache target already exists with different evidence: $cacheTarget"
-                    }
-                } else {
-                    Move-Item -LiteralPath $cachePath -Destination $cacheTarget
+    } else {
+        $normalizeArgs = @{
+            InputPath = $inputFullPath
+            OutputDir = $normalizedDir
+            Recurse = [bool]$Recurse
+            DisableAdvanceOnClick = [bool]$script:EffectiveDisableAdvanceOnClick
+            NoPdf = (($Mode -eq 'SafeNormalize') -or $BrandRefresh -or $HighlightBox)
+            Force = ($Mode -eq 'ForceRebuild')
+            FilePattern = $FilePattern
+        }
+        if ($IncludeReviewArtifacts) {
+            $normalizeArgs.ImageOutputDir = $imageDir
+        }
+        if ($IncludeReviewArtifacts -and -not $reusePreparedAiEvidence) {
+            # Clear previous page images first: a deck whose slide count shrank would
+            # otherwise leave stale page-NNN.png files that fail the count check.
+            foreach ($file in $files) {
+                $identity = $identityMap[$file.FullName]
+                $fileImageDir = Join-Path $imageDir $identity.safeStem
+                if (Test-Path -LiteralPath $fileImageDir) {
+                    Get-ChildItem -LiteralPath $fileImageDir -Filter 'page-*.png' -File -ErrorAction SilentlyContinue | Remove-Item -Force
                 }
             }
         }
-    }
+        # In-process `&` call — same Invoke-WithComRetry scriptblock contract as
+        # the report-only call above.
+        & (Join-Path $PSScriptRoot 'Normalize-PhysicsPpt.ps1') @normalizeArgs
 
-    $sourceBackupDir = Join-Path $normalizedDir '_backup_originals'
-    if (Test-Path -LiteralPath $sourceBackupDir) {
-        try {
-            Get-ChildItem -LiteralPath $sourceBackupDir -File | Move-Item -Destination $backupDir -Force
-            Remove-Item -LiteralPath $sourceBackupDir -Force
-        } catch {
-            # A locked backup must not abort the batch; the files stay in place
-            # and the warning points at the directory for manual collection.
-            Write-Warning "Original backup move failed — $($_.Exception.Message); files remain under $sourceBackupDir"
+        if (Test-Path -LiteralPath $normalizeReportPath) {
+            Copy-Item -LiteralPath $normalizeReportPath -Destination $finalReportPath -Force
+        }
+        if ($FullChain) {
+            $stageDir = Join-Path $OutputRoot '02_阶段副本'
+            if (-not (Test-Path -LiteralPath $stageDir)) { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null }
+            foreach ($file in $files) {
+                $identity = $identityMap[$file.FullName]
+                $cachePath = Join-Path $normalizedDir ('{0}.normalized{1}.cache.json' -f $identity.safeStem, $file.Extension)
+                if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
+                    $cacheTarget = Join-Path $stageDir ([IO.Path]::GetFileName($cachePath))
+                    if (Test-Path -LiteralPath $cacheTarget) {
+                        $cacheHash = Get-FileSha256OrNull -Path $cachePath
+                        if ($cacheHash -ne (Get-FileSha256OrNull -Path $cacheTarget)) {
+                            throw "Stage cache target already exists with different evidence: $cacheTarget"
+                        }
+                    } else {
+                        Move-Item -LiteralPath $cachePath -Destination $cacheTarget
+                    }
+                }
+            }
+        }
+
+        $sourceBackupDir = Join-Path $normalizedDir '_backup_originals'
+        if (Test-Path -LiteralPath $sourceBackupDir) {
+            try {
+                Get-ChildItem -LiteralPath $sourceBackupDir -File | Move-Item -Destination $backupDir -Force
+                Remove-Item -LiteralPath $sourceBackupDir -Force
+            } catch {
+                # A locked backup must not abort the batch; the files stay in place
+                # and the warning points at the directory for manual collection.
+                Write-Warning "Original backup move failed — $($_.Exception.Message); files remain under $sourceBackupDir"
+            }
         }
     }
 }
@@ -3294,6 +3467,7 @@ $formulaReviewIndex = New-FormulaReviewIndex -Rows $rows -OutputRoot $OutputRoot
 $manifestPath = Join-Path $OutputRoot 'review-manifest.json'
 $summaryPath = Join-Path $OutputRoot 'summary.md'
 $manifest = New-Manifest -Files $files -InputFullPath $inputFullPath -OutputRoot $OutputRoot -ReportPath $finalReportPath -Mode $Mode -FormulaProcessingMode $script:FormulaProcessingMode -FormulaProcessingModeExplicit $script:FormulaProcessingModeExplicit -FormulaWriteBackRequested ([bool]$ApplyFormulaOmmlWhitelist) -IncludeReviewArtifacts ([bool]$IncludeReviewArtifacts) -ReportRows $rows -ContactSheets $contactSheets -ReviewSheets $reviewSheets -SourceImageDirs $sourceImageDirs -BeforeAfterSheets $beforeAfterSheets -ReviewPagePackages $reviewPagePackages -ReviewIndexes $reviewIndexes -FormulaReviewIndex $formulaReviewIndex -IdentityMap $identityMap
+$manifest | Add-Member -NotePropertyName writeEngine -NotePropertyValue $(if ($usePptKitWriteEngine) { 'PptKit.OpenXml' } else { 'LegacyCom' }) -Force
 $manifest | Add-Member -NotePropertyName fullChainEnabled -NotePropertyValue ([bool]$FullChain) -Force
 if ($FullChain) { $manifest | Add-Member -NotePropertyName fullChainStatus -NotePropertyValue 'Pending' -Force }
 
@@ -3334,8 +3508,8 @@ if ($IncludeVisualAudit) {
 
 if ($BrandRefresh -or $HighlightBox) {
     $currentStep++
-    Write-Host "Step ${currentStep}/${stepCount}: brand refresh and highlight-box copies"
-    $brandStageArtifacts = Invoke-BrandStageArtifacts -Manifest $manifest -DeliveryDir $normalizedDir -RunBrand ([bool]$BrandRefresh) -RunHighlight ([bool]$HighlightBox)
+    Write-Host ("Step {0}/{1}: brand refresh and highlight-box copies ({2})" -f $currentStep, $stepCount, $(if ($usePptKitWriteEngine) { 'PptKit.OpenXml' } else { 'LegacyCom' }))
+    $brandStageArtifacts = Invoke-BrandStageArtifacts -Manifest $manifest -DeliveryDir $normalizedDir -RunBrand ([bool]$BrandRefresh) -RunHighlight ([bool]$HighlightBox) -UsePptKit ([bool]$usePptKitWriteEngine) -RepoRoot $root -AuditRoot $pptKitAuditRoot
     $manifest | Add-Member -NotePropertyName brandStageEnabled -NotePropertyValue $true -Force
     $manifest | Add-Member -NotePropertyName brandStageArtifacts -NotePropertyValue $brandStageArtifacts -Force
     if ($ApplyFormulaOmmlWhitelist) {

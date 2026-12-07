@@ -167,14 +167,18 @@ public sealed class AdvanceOnClickRule : IPptRule
             if (!targetSlides.Contains(slideNo)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var root = xdoc.Root;
             if (root is null) continue;
 
             var transition = root.Element(OpenXmlNamespaces.P + "transition");
             if (transition is null)
             {
-                transition = new XElement(OpenXmlNamespaces.P + "transition", new XAttribute("advClick", "0"));
+                // Explicitly preserve spd="slow" (COM ppTransitionSpeedSlow=1) when creating a new transition
+                // element on slides that originally had none; omitting spd defaults to "fast" (3) in PresentationML.
+                transition = new XElement(OpenXmlNamespaces.P + "transition",
+                    new XAttribute("spd", "slow"),
+                    new XAttribute("advClick", "0"));
                 // PresentationML schema order: cSld -> clrMapOvr -> transition -> timing -> extLst
                 var timing = root.Element(OpenXmlNamespaces.P + "timing");
                 var extLst = root.Element(OpenXmlNamespaces.P + "extLst");

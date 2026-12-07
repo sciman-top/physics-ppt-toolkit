@@ -316,4 +316,173 @@ public sealed class LintRuleTests : IDisposable
         Assert.True(apply.VerificationPassed);
         Assert.Equal(RuleStatus.Compliant, apply.PostApplyLint.Rules.Single(r => r.RuleId == "STYLE.DECORATIVE.EFFECTS").Status);
     }
+
+    [Fact]
+    public void FormulaOmmlStyle_AndChemicalMathUpright_AndWhiteBorderHighlight_WorkCorrectly()
+    {
+        var pptx = TestDeckBuilder.CreateMinimalDeck(_tempDir, "m1-rules.pptx", (_, slidePart) =>
+        {
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var spTree = xdoc.Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "spTree").First();
+
+            // 1. Italic chemical formula H2O & math function sin (must be upright per physics-symbols.json)
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="30" name="ChemBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="500000" y="500000"/><a:ext cx="3000000" cy="600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                  <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN" sz="3200" b="1" i="1"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr><a:t>H2O 和 sin 对比</a:t></a:r></a:p></p:txBody>
+                </p:sp>
+                """));
+
+            // 2. White-fill box with legacy orange border (#ED7D31) + text -> Conclusion box!
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="31" name="WhiteOrangeBox"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+                  <p:spPr>
+                    <a:xfrm><a:off x="500000" y="1300000"/><a:ext cx="4000000" cy="700000"/></a:xfrm>
+                    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                    <a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>
+                    <a:ln w="19050"><a:solidFill><a:srgbClr val="ED7D31"/></a:solidFill></a:ln>
+                  </p:spPr>
+                  <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN" sz="3200" b="1"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr><a:t>欧姆定律结论</a:t></a:r></a:p></p:txBody>
+                </p:sp>
+                """));
+
+            // 3. Empty yellow swatch shape (NO text -> must NOT be touched by highlight rule)
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="32" name="EmptySwatch"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+                  <p:spPr>
+                    <a:xfrm><a:off x="500000" y="2200000"/><a:ext cx="600000" cy="600000"/></a:xfrm>
+                    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                    <a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill>
+                  </p:spPr>
+                </p:sp>
+                """));
+
+            // 4. Non-bold OMML formula run with wrong font (Times New Roman instead of Cambria Math)
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                      xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"
+                      xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
+                  <p:nvSpPr><p:cNvPr id="33" name="OmmlBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="500000" y="3000000"/><a:ext cx="3000000" cy="700000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                  <p:txBody><a:bodyPr/><a:lstStyle/><a:p>
+                    <mc:AlternateContent><mc:Choice Requires="a14"><a14:m><m:oMath><m:r><a:rPr b="0" sz="3800"><a:latin typeface="Times New Roman"/></a:rPr><m:t>I=U/R</m:t></m:r></m:oMath></a14:m></mc:Choice></mc:AlternateContent>
+                  </a:p></p:txBody>
+                </p:sp>
+                """));
+
+            xdoc.Root!.Add(new XElement(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "transition", new XAttribute("advClick", "0")));
+            slidePart.Slide = new Slide(xdoc.ToString(SaveOptions.DisableFormatting));
+        });
+
+        var report = _engine.Lint(pptx, new HashSet<string>
+        {
+            "SYMBOL.GB3102.UPRIGHT_UNITS",
+            "BOX.HIGHLIGHT.UNIFIED",
+            "FORMULA.OMML.STYLE"
+        });
+        Assert.Equal(RuleStatus.Violated, report.Rules.Single(r => r.RuleId == "SYMBOL.GB3102.UPRIGHT_UNITS").Status);
+        Assert.Equal(RuleStatus.Violated, report.Rules.Single(r => r.RuleId == "BOX.HIGHLIGHT.UNIFIED").Status);
+        Assert.Equal(1, report.Rules.Single(r => r.RuleId == "BOX.HIGHLIGHT.UNIFIED").Coverage.Discovered); // empty swatch ignored
+        Assert.Equal(RuleStatus.Violated, report.Rules.Single(r => r.RuleId == "FORMULA.OMML.STYLE").Status);
+
+        var fixedPath = Path.Combine(_tempDir, "m1-fixed.pptx");
+        var apply = _engine.ApplyAndVerify(pptx, fixedPath, new HashSet<string>
+        {
+            "SYMBOL.GB3102.UPRIGHT_UNITS",
+            "BOX.HIGHLIGHT.UNIFIED"
+        });
+        Assert.True(apply.VerificationPassed);
+        Assert.Equal(0, _engine.Plan(fixedPath, new HashSet<string> { "SYMBOL.GB3102.UPRIGHT_UNITS", "BOX.HIGHLIGHT.UNIFIED" }).TotalChanges);
+    }
+
+    [Fact]
+    public void BrandRefreshProcessor_PureOpenXml_StylesDividerCoverAndRemovesContentBadge_Idempotently()
+    {
+        var spec = SpecLoader.LoadFromRepoRoot(TestDeckBuilder.FindRepoRoot());
+        var pptx = TestDeckBuilder.CreateMinimalDeck(_tempDir, "brand-src.pptx", (_, slide1) =>
+        {
+            // Slide 1: Divider slide (unstyled 40pt 微软雅黑)
+            slide1.Slide.CommonSlideData!.ShapeTree!.Append(
+                TestDeckBuilder.CreateTextBox(2, "DividerTitle", "第1课时", eaFont: "微软雅黑", sizeCentiPt: 4000, bold: true));
+            slide1.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        // Add Slide 2 (Cover with 知乎主页) and Slide 3 (Content with stale sciman-brand-icon)
+        using (var doc = DocumentFormat.OpenXml.Packaging.PresentationDocument.Open(pptx, true))
+        {
+            var presPart = doc.PresentationPart!;
+            var layoutPart = presPart.SlideMasterParts.First().SlideLayoutParts.First();
+            var slideIdList = presPart.Presentation!.SlideIdList!;
+
+            // Slide 2: Cover
+            var s2 = presPart.AddNewPart<DocumentFormat.OpenXml.Packaging.SlidePart>();
+            s2.AddPart(layoutPart);
+            s2.Slide = new Slide(
+                new CommonSlideData(new ShapeTree(
+                    new NonVisualGroupShapeProperties(new NonVisualDrawingProperties { Id = 1U, Name = "" }, new NonVisualGroupShapeDrawingProperties(), new ApplicationNonVisualDrawingProperties()),
+                    new GroupShapeProperties(new A.TransformGroup()),
+                    TestDeckBuilder.CreateTextBox(2, "CoverTitle", "欧姆定律", eaFont: "华文行楷", sizeCentiPt: 4800, bold: true),
+                    TestDeckBuilder.CreateTextBox(3, "CoverInfo", "知乎主页：sciman", eaFont: "微软雅黑", sizeCentiPt: 2400, bold: false))),
+                new Transition { AdvanceOnClick = false });
+            s2.Slide.Save();
+            slideIdList.Append(new SlideId { Id = 257U, RelationshipId = presPart.GetIdOfPart(s2) });
+
+            // Slide 3: Content with stale sciman-brand-icon
+            var s3 = presPart.AddNewPart<DocumentFormat.OpenXml.Packaging.SlidePart>();
+            s3.AddPart(layoutPart);
+            var s3Doc = XDocument.Parse(new Slide(
+                new CommonSlideData(new ShapeTree(
+                    new NonVisualGroupShapeProperties(new NonVisualDrawingProperties { Id = 1U, Name = "" }, new NonVisualGroupShapeDrawingProperties(), new ApplicationNonVisualDrawingProperties()),
+                    new GroupShapeProperties(new A.TransformGroup()),
+                    TestDeckBuilder.CreateTextBox(2, "ContentBody", "电阻与长度有关，电压 3 V", eaFont: "微软雅黑", sizeCentiPt: 3200, bold: true))),
+                new Transition { AdvanceOnClick = false }).OuterXml);
+            s3Doc.Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "spTree").First().Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="50" name="sciman-brand-icon"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="11000000" y="100000"/><a:ext cx="600000" cy="600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                </p:sp>
+                """));
+            s3.Slide = new Slide(s3Doc.ToString(SaveOptions.DisableFormatting));
+            s3.Slide.Save();
+            slideIdList.Append(new SlideId { Id = 258U, RelationshipId = presPart.GetIdOfPart(s3) });
+            presPart.Presentation.Save();
+        }
+
+        var out1 = Path.Combine(_tempDir, "brand-out1.pptx");
+        var report1 = PptKit.Core.OpenXml.BrandRefreshProcessor.Apply(spec, pptx, out1);
+        Assert.True(report1.OpenXmlValid);
+        Assert.Equal(3, report1.SlideCount);
+        Assert.Equal(3, report1.ModifiedSlides);
+
+        var lint1 = _engine.Lint(out1, new HashSet<string> { "SLIDE.BRAND.DIVIDER_AND_SPECIAL", "PACKAGE.OPENXML.VALID" });
+        Assert.True(lint1.StrictPassed, $"Brand output lint failed: {string.Join("; ", lint1.Rules.Where(r => r.Status == RuleStatus.Violated).Select(r => r.RuleId))}");
+
+        // Second pass must remain OpenXML valid and keep exactly 1 sciman-brand-icon on slide 1 (idempotent)
+        var out2 = Path.Combine(_tempDir, "brand-out2.pptx");
+        var report2 = PptKit.Core.OpenXml.BrandRefreshProcessor.Apply(spec, out1, out2);
+        Assert.True(report2.OpenXmlValid);
+
+        using var verifyDoc = DocumentFormat.OpenXml.Packaging.PresentationDocument.Open(out2, false);
+        var slides = PptKit.Core.OpenXml.SlideRoleClassifier.GetSlidePartsInPresentationOrder(verifyDoc.PresentationPart);
+        var s1Icons = XDocument.Parse(slides[0].Slide.OuterXml)
+            .Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "cNvPr")
+            .Count(el => el.Attribute("name")?.Value == "sciman-brand-icon");
+        Assert.Equal(1, s1Icons);
+        var s2HasBg = XDocument.Parse(slides[1].Slide.OuterXml)
+            .Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "bg").Any();
+        Assert.True(s2HasBg);
+        var s3Icons = XDocument.Parse(slides[2].Slide.OuterXml)
+            .Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "cNvPr")
+            .Count(el => el.Attribute("name")?.Value == "sciman-brand-icon");
+        Assert.Equal(0, s3Icons);
+    }
 }

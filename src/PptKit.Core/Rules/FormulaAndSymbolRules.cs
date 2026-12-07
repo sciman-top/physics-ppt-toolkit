@@ -158,7 +158,7 @@ public sealed class CelsiusSpaceRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)
@@ -198,12 +198,29 @@ public sealed class UprightUnitsRule : IPptRule
 
     private static Regex BuildUnitRegex(PhysicsPptSpecBundle spec)
     {
-        var escaped = spec.Symbols.UprightRequired.Units
+        var escapedUnits = spec.Symbols.UprightRequired.Units
             .Where(u => !string.IsNullOrWhiteSpace(u))
             .OrderByDescending(u => u.Length)
             .Select(Regex.Escape);
-        var alternation = string.Join("|", escaped);
-        return new Regex($@"(?<![A-Za-z])(?:\d+(?:\.\d+)?\s*)(?:{alternation})(?![A-Za-z])", RegexOptions.Compiled);
+        var unitAlternation = string.Join("|", escapedUnits);
+
+        // Also consume unambiguous multi-character math functions (sin/cos/tan) and
+        // multi-character chemical symbols (H2O, CO2, Fe, Cu, Al, etc.) from physics-symbols.json,
+        // intentionally excluding single-letter symbols (H, O, C, N, U) that conflict with physical quantities.
+        var unambiguousTokens = spec.Symbols.UprightRequired.MathConstantsAndFunctions
+            .Concat(spec.Symbols.UprightRequired.ChemicalSymbols)
+            .Where(s => !string.IsNullOrWhiteSpace(s) && s.Length >= 2)
+            .Distinct(StringComparer.Ordinal)
+            .OrderByDescending(s => s.Length)
+            .Select(Regex.Escape)
+            .ToList();
+
+        var numericUnitBranch = $@"(?<![A-Za-z])(?:\d+(?:\.\d+)?\s*)(?:{unitAlternation})(?![A-Za-z])";
+        if (unambiguousTokens.Count == 0)
+            return new Regex(numericUnitBranch, RegexOptions.Compiled);
+
+        var tokenBranch = $@"(?<![A-Za-z])(?:{string.Join("|", unambiguousTokens)})(?![A-Za-z])";
+        return new Regex($"(?:{numericUnitBranch})|(?:{tokenBranch})", RegexOptions.Compiled);
     }
 
     public RuleOutcome Audit(AuditContext ctx, RuleDefinition def)
@@ -319,7 +336,7 @@ public sealed class UprightUnitsRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)
@@ -352,5 +369,106 @@ public sealed class UprightUnitsRule : IPptRule
         }
 
         return applied;
+    }
+}
+
+public sealed class FormulaOmmlStyleRule : IPptRule
+{
+    public string RuleId => "FORMULA.OMML.STYLE";
+    private static readonly Regex CjkRegex = new(@"[\u4E00-\u9FFF]", RegexOptions.Compiled);
+
+    public RuleOutcome Audit(AuditContext ctx, RuleDefinition def)
+    {
+        var findings = new List<RuleFinding>();
+        var discovered = 0;
+        var inspected = 0;
+        var skipped = 0;
+
+        var expectedMathFont = ctx.Spec.Style.Fonts.Math;
+        var expectedMathEaFont = ctx.Spec.Style.Fonts.MathEastAsian;
+
+        foreach (var slide in ctx.Slides)
+        {
+            if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role))
+            {
+                skipped++;
+                continue;
+            }
+
+            var mathBlocks = slide.Document.Descendants(OpenXmlNamespaces.A14 + "m").ToList();
+            if (mathBlocks.Count == 0) continue;
+
+            var idx = 0;
+            foreach (var mathBlock in mathBlocks)
+            {
+                idx++;
+                var sp = mathBlock.Ancestors(OpenXmlNamespaces.P + "sp").FirstOrDefault();
+                var (shapeId, shapeName) = sp is not null
+                    ? SlideRoleClassifier.GetShapeIdentity(sp, idx)
+                    : ($"omml:{idx}", $"OMML#{idx}");
+
+                foreach (var mRun in mathBlock.Descendants(OpenXmlNamespaces.M + "r"))
+                {
+                    var text = mRun.Element(OpenXmlNamespaces.M + "t")?.Value;
+                    if (string.IsNullOrWhiteSpace(text)) continue;
+
+                    discovered++;
+                    var aRPr = mRun.Element(OpenXmlNamespaces.A + "rPr");
+                    if (aRPr is null)
+                    {
+                        findings.Add(new RuleFinding(
+                            RuleId, slide.SlideNumber, shapeName, shapeId,
+                            RuleStatus.Indeterminate, FindingSeverity.Info,
+                            $"{expectedMathFont} / b=1", "(no explicit a:rPr on m:r)",
+                            $"OMML run '{text.Trim()}' has no explicit a:rPr; verify rendered formula font and bold weight."));
+                        continue;
+                    }
+
+                    inspected++;
+                    var boldAttr = aRPr.Attribute("b")?.Value;
+                    var isBold = string.Equals(boldAttr, "1", StringComparison.Ordinal)
+                              || string.Equals(boldAttr, "true", StringComparison.OrdinalIgnoreCase);
+                    if (!isBold)
+                    {
+                        findings.Add(new RuleFinding(
+                            RuleId, slide.SlideNumber, shapeName, shapeId,
+                            RuleStatus.Violated, FindingSeverity.Warning,
+                            "b=1 (classroom bold OMML)", boldAttr ?? "(default=0)",
+                            $"OMML run '{text.Trim()}' is not explicitly bold."));
+                    }
+
+                    var hasCjk = CjkRegex.IsMatch(text);
+                    if (hasCjk)
+                    {
+                        var eaFont = aRPr.Element(OpenXmlNamespaces.A + "ea")?.Attribute("typeface")?.Value;
+                        if (!string.IsNullOrWhiteSpace(eaFont)
+                            && !string.Equals(eaFont, expectedMathEaFont, StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(eaFont, ctx.Spec.Style.Fonts.Chinese, StringComparison.OrdinalIgnoreCase))
+                        {
+                            findings.Add(new RuleFinding(
+                                RuleId, slide.SlideNumber, shapeName, shapeId,
+                                RuleStatus.Violated, FindingSeverity.Warning,
+                                expectedMathEaFont, eaFont,
+                                $"OMML EastAsian subscript '{text.Trim()}' uses '{eaFont}' instead of '{expectedMathEaFont}'."));
+                        }
+                    }
+                    else
+                    {
+                        var latinFont = aRPr.Element(OpenXmlNamespaces.A + "latin")?.Attribute("typeface")?.Value;
+                        if (!string.IsNullOrWhiteSpace(latinFont)
+                            && !string.Equals(latinFont, expectedMathFont, StringComparison.OrdinalIgnoreCase))
+                        {
+                            findings.Add(new RuleFinding(
+                                RuleId, slide.SlideNumber, shapeName, shapeId,
+                                RuleStatus.Violated, FindingSeverity.Warning,
+                                expectedMathFont, latinFont,
+                                $"OMML run '{text.Trim()}' uses '{latinFont}' instead of '{expectedMathFont}'."));
+                        }
+                    }
+                }
+            }
+        }
+
+        return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, skipped, 0), findings);
     }
 }

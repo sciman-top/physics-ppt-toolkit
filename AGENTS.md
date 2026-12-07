@@ -5,7 +5,7 @@
 
 ## 1. 产品边界与入口
 - `docs/产品需求与工程路线图.md` 是产品边界与默认主线的 source of truth；`config/physics-ppt-style.config.json`、`config/physics-symbols.json` 与 `config/physics-ppt-rules.json` 是统一机读规范真源（`docs/规范规则覆盖索引.md` 由 `pptkit export-rules-doc` 自动派生）；VBA 常量与 JSON 的逐值一致由最低门禁自动校验。
-- 主 entrypoint 是 `tools/Invoke-PhysicsPptWorkflow.ps1`；新统一类型化 OpenXML 核心入口为 `src/PptKit.Cli`（`pptkit lint / plan / apply / export-rules-doc`）；快速入口包括根目录全链一键 `.cmd`，核心规范化实现是 `tools/Normalize-PhysicsPpt.ps1`。
+- 主 entrypoint 是 `tools/Invoke-PhysicsPptWorkflow.ps1`（默认启用 `PptKit.OpenXml` 纯 OpenXML 三阶段写回，PowerPoint 仅作只读导出 PDF/PNG 与 `-LegacyComEngine` 应急回退）；新统一类型化 OpenXML 核心入口为 `src/PptKit.Cli`（`pptkit lint / plan / apply / brand-refresh / export-rules-doc / export-template`）；快速入口包括根目录全链一键 `.cmd`。
 - 本仓只对既有初中物理 PPT 做低风险样式规范化、公式审查和导出，不自动改写教学内容或重排课件。
 
 ## A. 仓库真值与领域不变量

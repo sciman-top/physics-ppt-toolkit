@@ -13,13 +13,15 @@ Follow this strict operating contract whenever working on junior-high physics PP
 - **Auditing an existing PPTX (read-only, zero COM)**:
   - Run `一键五态合规体检.cmd "<deck.pptx>"` or:
     `dotnet run --project src/PptKit.Cli -c Release -- lint --input "<deck.pptx>" --strict --json "<report.json>"`
-- **Applying deterministic OpenXML fixes (8 core rules)**:
+- **Applying deterministic OpenXML fixes (8 core rules + brand-refresh)**:
   1. Generate explicit plan first: `pptkit plan --input "<src.pptx>" --json "<plan.json>"`
   2. Apply to a **new copy** with independent post-save reopen verification:
      `pptkit apply --input "<src.pptx>" --output "<dst.pptx>" --json "<apply-report.json>"`
-  3. Never modify `<src.pptx>` in place.
-- **Full legacy delivery chain (including brand visual refresh, PDF export, and packaging)**:
-  - Run `tools/Invoke-PhysicsPptWorkflow.ps1 -InputPath "<src.pptx>" -Mode NormalizeAndPdf -FullChain -DisableAdvanceOnClick` (automatically runs `pptKitFinalLint` on the final deliverable).
+  3. Brand visual refresh (pure OpenXML, zero COM):
+     `pptkit brand-refresh --input "<src.pptx>" --output "<brand.pptx>" --json "<brand-report.json>"`
+  4. Never modify `<src.pptx>` in place.
+- **Full delivery chain (`-FullChain`, now pure OpenXML write-back by default)**:
+  - Run `tools/Invoke-PhysicsPptWorkflow.ps1 -InputPath "<src.pptx>" -Mode NormalizeAndPdf -FullChain -DisableAdvanceOnClick` (stages 1–3 all run zero-COM via `PptKit.OpenXml`; PowerPoint is used read-only for final PDF/visual audit; Error-level `pptKitFinalLint` violations automatically block delivery; pass `-LegacyComEngine` only for emergency rollback).
 
 ## 2. Mandatory Verification & Visual QA Closure
 

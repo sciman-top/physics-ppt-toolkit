@@ -174,7 +174,7 @@ public sealed class PptKitEngine
         var slides = new List<SlideContext>(slideParts.Count);
         for (var i = 0; i < slideParts.Count; i++)
         {
-            var xdoc = XDocument.Parse(slideParts[i].Slide.OuterXml);
+            var xdoc = XDocument.Parse(slideParts[i].Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var role = SlideRoleClassifier.ClassifySlide(xdoc, i + 1);
             slides.Add(new SlideContext(i + 1, slideParts[i], xdoc, role));
         }

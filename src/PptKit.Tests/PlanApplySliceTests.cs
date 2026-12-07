@@ -133,4 +133,45 @@ public sealed class PlanApplySliceTests : IDisposable
         // Idempotency
         Assert.Equal(0, _engine.Plan(outputPath).TotalChanges);
     }
+
+    [Fact]
+    public void ApplyFixes_PreservesWhitespaceOnlyRuns_AndSetsTransitionSpeedSlowOnNewTransition()
+    {
+        var sourcePath = TestDeckBuilder.CreateMinimalDeck(_tempDir, "ws-speed.pptx", (_, slidePart) =>
+        {
+            var xdoc = System.Xml.Linq.XDocument.Parse(slidePart.Slide.OuterXml, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+            var spTree = xdoc.Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "spTree").First();
+            spTree.Add(System.Xml.Linq.XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="40" name="SpaceRunBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="500000" y="500000"/><a:ext cx="4000000" cy="800000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                  <p:txBody><a:bodyPr/><a:lstStyle/><a:p>
+                    <a:r><a:rPr lang="zh-CN" sz="3200" b="0"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr><a:t>电阻</a:t></a:r>
+                    <a:r><a:rPr lang="zh-CN" sz="3200" b="0"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr><a:t>   </a:t></a:r>
+                    <a:r><a:rPr lang="zh-CN" sz="3200" b="0"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr><a:t>电压</a:t></a:r>
+                  </a:p></p:txBody>
+                </p:sp>
+                """, System.Xml.Linq.LoadOptions.PreserveWhitespace));
+            slidePart.Slide = new Slide(xdoc.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
+        });
+
+        var outputPath = Path.Combine(_tempDir, "ws-speed-fixed.pptx");
+        var report = _engine.ApplyAndVerify(sourcePath, outputPath);
+        Assert.True(report.VerificationPassed);
+
+        using var outDoc = DocumentFormat.OpenXml.Packaging.PresentationDocument.Open(outputPath, false);
+        var outSlide = PptKit.Core.OpenXml.SlideRoleClassifier.GetSlidePartsInPresentationOrder(outDoc.PresentationPart)[0];
+        var outXml = System.Xml.Linq.XDocument.Parse(outSlide.Slide.OuterXml, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+
+        // Whitespace-only run must survive verbatim
+        var allText = string.Concat(outXml.Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.A + "t").Select(t => t.Value));
+        Assert.Equal("电阻   电压", allText);
+
+        // Newly created p:transition must set spd="slow" and advClick="0"
+        var transition = outXml.Root!.Element(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "transition");
+        Assert.NotNull(transition);
+        Assert.Equal("0", transition!.Attribute("advClick")?.Value);
+        Assert.Equal("slow", transition.Attribute("spd")?.Value);
+    }
 }

@@ -94,6 +94,23 @@ try
             return report.VerificationPassed ? 0 : 1;
         }
 
+        case "brand-refresh":
+        {
+            var input = RequireOption(options, "input");
+            var output = RequireOption(options, "output");
+            options.TryGetValue("assets", out var assetsDir);
+            var report = PptKit.Core.OpenXml.BrandRefreshProcessor.Apply(spec, input, output, assetsDir);
+
+            WriteOptionalJson(options, "json", report, jsonOptions);
+            Console.WriteLine($"BrandRefresh {Path.GetFileName(report.SourcePath)} -> {report.OutputPath}");
+            Console.WriteLine($"  Slides={report.SlideCount}, Modified={report.ModifiedSlides}, OpenXmlValid={(report.OpenXmlValid ? "PASSED" : "FAILED")}");
+            foreach (var s in report.Slides)
+            {
+                Console.WriteLine($"  slide {s.SlideNumber,2} {s.Role,-8} {string.Join("; ", s.Actions)}");
+            }
+            return report.OpenXmlValid ? 0 : 1;
+        }
+
         default:
             Console.Error.WriteLine($"Unknown command: {command}");
             PrintHelp();
@@ -113,6 +130,7 @@ static void PrintHelp()
     Console.WriteLine("  pptkit lint --input <file.pptx> [--rules <id1,id2>] [--strict] [--json <out.json>] [--repo <root>]");
     Console.WriteLine("  pptkit plan --input <file.pptx> [--rules <id1,id2>] [--json <plan.json>] [--repo <root>]");
     Console.WriteLine("  pptkit apply --input <src.pptx> --output <dst.pptx> [--rules <id1,id2>] [--json <report.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit brand-refresh --input <src.pptx> --output <dst.pptx> [--assets <dir>] [--json <report.json>] [--repo <root>]");
     Console.WriteLine("  pptkit export-rules-doc [--out <path.md>] [--repo <root>]");
     Console.WriteLine("  pptkit export-template [--out <path.potx>] [--repo <root>]");
 }

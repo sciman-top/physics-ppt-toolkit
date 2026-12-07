@@ -222,7 +222,7 @@ public sealed class FontFamilyRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)
@@ -448,7 +448,7 @@ public sealed class FontSizeCapRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)
@@ -673,7 +673,7 @@ public sealed class BoldVisibilityRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)

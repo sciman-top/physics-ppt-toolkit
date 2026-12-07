@@ -15,10 +15,41 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
         "FFF2CC", "FFFFCC", "FFFF99", "FFFF00"
     };
 
+    private static readonly HashSet<string> LegacyConclusionBordersOnWhite = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ED7D31", "FFC000", "C00000", "FF0000"
+    };
+
     private static readonly HashSet<string> MediaTagFills = new(StringComparer.OrdinalIgnoreCase)
     {
         "FFDB93", "FFD966"
     };
+
+    private static string? ClassifyHighlightShape(XElement sp)
+    {
+        // Only shapes with actual text are eligible highlight boxes (empty color swatches/diagrams stay untouched).
+        var text = string.Concat(sp.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value));
+        if (string.IsNullOrWhiteSpace(text)) return null;
+
+        var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
+        var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
+            ?.Element(OpenXmlNamespaces.A + "srgbClr")
+            ?.Attribute("val")?.Value;
+        if (string.IsNullOrEmpty(fillHex)) return null;
+
+        if (LegacyConclusionFills.Contains(fillHex)) return "Conclusion";
+        if (MediaTagFills.Contains(fillHex)) return "MediaTag";
+        if (fillHex.Equals("FFFFFF", StringComparison.OrdinalIgnoreCase))
+        {
+            var borderHex = spPr?.Element(OpenXmlNamespaces.A + "ln")
+                ?.Element(OpenXmlNamespaces.A + "solidFill")
+                ?.Element(OpenXmlNamespaces.A + "srgbClr")
+                ?.Attribute("val")?.Value;
+            if (!string.IsNullOrEmpty(borderHex) && LegacyConclusionBordersOnWhite.Contains(borderHex))
+                return "Conclusion";
+        }
+        return null;
+    }
 
     public RuleOutcome Audit(AuditContext ctx, RuleDefinition def)
     {
@@ -43,15 +74,14 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
             foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
             {
                 idx++;
+                var boxClass = ClassifyHighlightShape(sp);
+                if (boxClass is null) continue;
+
                 var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
                 var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
                     ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value;
-                if (string.IsNullOrEmpty(fillHex)) continue;
-
-                var isConclusion = LegacyConclusionFills.Contains(fillHex);
-                var isChip = MediaTagFills.Contains(fillHex);
-                if (!isConclusion && !isChip) continue;
+                    ?.Attribute("val")?.Value ?? string.Empty;
+                var isConclusion = boxClass == "Conclusion";
 
                 discovered++;
                 inspected++;
@@ -123,15 +153,14 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
             foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
             {
                 idx++;
+                var boxClass = ClassifyHighlightShape(sp);
+                if (boxClass is null) continue;
+
                 var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
                 var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
                     ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value;
-                if (string.IsNullOrEmpty(fillHex)) continue;
-
-                var isConclusion = LegacyConclusionFills.Contains(fillHex);
-                var isChip = MediaTagFills.Contains(fillHex);
-                if (!isConclusion && !isChip) continue;
+                    ?.Attribute("val")?.Value ?? string.Empty;
+                var isConclusion = boxClass == "Conclusion";
 
                 var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
                 var expectedFill = isConclusion ? targetFill : targetChipFill;
@@ -188,7 +217,7 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)
@@ -403,7 +432,7 @@ public sealed class DecorativeEffectsRule : IPptRule
             if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
 
             var slidePart = slideParts[i];
-            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml, LoadOptions.PreserveWhitespace);
             var changed = false;
 
             foreach (var ch in slideChanges)

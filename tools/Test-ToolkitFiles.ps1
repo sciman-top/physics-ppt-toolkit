@@ -1845,7 +1845,7 @@ foreach ($needle in @("'mapping-size-gate'", "'collision-guard'", 'Get-FormulaOm
     if ($batchWiringText -notlike "*$needle*") { throw "OLE batch wiring probe: '$needle' missing from Invoke-FormulaOleBatch.ps1." }
 }
 $workflowWiringText = Get-Content (Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1') -Raw
-foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', 'formula-omml-ink-guard.csv', 'inkGuardStatus', 'shapeId=', 'Invoke-PptKitFinalLint', 'blockingRuleIds', 'PptKit final lint blocked on error-level rules')) {
+foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', 'formula-omml-ink-guard.csv', 'inkGuardStatus', 'shapeId=', 'Invoke-PptKitFinalLint', 'blockingRuleIds', 'PptKit final lint blocked on error-level rules', 'Invoke-PptKitNormalizeStage', 'brand-refresh', 'BOX.HIGHLIGHT.UNIFIED')) {
     if ($workflowWiringText -notlike "*$needle*") { throw "Workflow wiring probe: '$needle' missing from Invoke-PhysicsPptWorkflow.ps1." }
 }
 $whitelistApplierText = Get-Content (Join-Path $root 'tools\Apply-FormulaOmmlWhitelist.ps1') -Raw

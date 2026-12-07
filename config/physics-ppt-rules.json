@@ -84,6 +84,28 @@
       "verificationMethod": "解析 slide XML 与 rels，统计激活路径 p:oleObj[@progId^='Equation.'] 去重实体"
     },
     {
+      "id": "FORMULA.OMML.STYLE",
+      "name": "OMML 原生公式字体与课堂加粗规范",
+      "domain": "Formula",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "ContentSlideOmmlRuns",
+      "targetState": "OMML 原生公式（a14:m//m:r）数学字体为 Cambria Math、中文角标为宋体且显式加粗（b=1）",
+      "allowedProperties": [],
+      "exemptions": [
+        "特殊页（封面/结尾/资源/网盘群/视频页）",
+        "未显式声明 a:rPr 的 OMML run 标记 Indeterminate 交渲染复核"
+      ],
+      "configBindings": [
+        "styleConfig:fonts.math",
+        "styleConfig:fonts.mathEastAsian"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "遍历普通内容页 a14:m//m:r/a:rPr，校验 Cambria Math / 宋体 与 b=1"
+    },
+    {
       "id": "SYMBOL.GB3102.CELSIUS_SPACE",
       "name": "摄氏度符号内部严禁空格",
       "domain": "Symbol",
@@ -351,11 +373,15 @@
       "name": "品牌特殊页与分隔页规范（80pt 华文行楷 / 内容页去角标）",
       "domain": "Brand",
       "riskLevel": "R1",
-      "automationLevel": "LintOnly",
+      "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "DividerAndSpecialSlides",
-      "targetState": "分隔页标题使用华文行楷且字号 >= 56 pt（推荐 80 pt）；普通内容页不保留残留旧版品牌角标",
-      "allowedProperties": [],
+      "targetState": "分隔页标题使用华文行楷且字号 >= 56 pt（推荐 80 pt）并配右上角品牌标；四类特殊页配品牌底图与配色；普通内容页不保留残留旧版品牌角标",
+      "allowedProperties": [
+        "p:cSld/p:bg",
+        "p:spTree/p:pic(sciman-brand-icon)",
+        "a:rPr(华文行楷/配色/字号)"
+      ],
       "exemptions": [
         "纯内容页不加品牌背景或角标",
         "分隔页按实际宽度自适应降号至 >= 56 pt"
@@ -365,8 +391,8 @@
         "styleConfig:colors.sectionTitle"
       ],
       "lintImplementation": "PptKit",
-      "fixImplementation": "LegacyPowerShell",
-      "verificationMethod": "识别分隔页文本字体族与有效字号（>= 56 pt），并结合品牌页图片资产验收"
+      "fixImplementation": "PptKitBrandRefresh",
+      "verificationMethod": "通过 pptkit brand-refresh 纯 OpenXML 写回并经 OpenXmlValidator 重开验证，配合五态审计核验分隔页字体字号与内容页零角标"
     }
   ]
 }

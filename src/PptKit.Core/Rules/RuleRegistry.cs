@@ -11,6 +11,7 @@ public static class RuleRegistry
         new SlideAspectRatioRule(),
         new AdvanceOnClickRule(),
         new FormulaNoActiveOleRule(),
+        new FormulaOmmlStyleRule(),
         new CelsiusSpaceRule(),
         new UprightUnitsRule(),
         new FontFamilyRule(),
