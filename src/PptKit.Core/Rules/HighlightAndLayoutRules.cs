@@ -544,3 +544,75 @@ public sealed class LayoutPictureOverlapRule : IPptRule
         return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, 0, 0), findings);
     }
 }
+
+public sealed class BrandDividerAndSpecialRule : IPptRule
+{
+    public string RuleId => "SLIDE.BRAND.DIVIDER_AND_SPECIAL";
+
+    public RuleOutcome Audit(AuditContext ctx, RuleDefinition def)
+    {
+        var findings = new List<RuleFinding>();
+        var discovered = 0;
+        var inspected = 0;
+        var skipped = 0;
+
+        foreach (var slide in ctx.Slides)
+        {
+            if (slide.Role != SlideRole.Divider)
+            {
+                if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role))
+                {
+                    discovered++;
+                    inspected++;
+                }
+                else
+                {
+                    skipped++;
+                }
+                continue;
+            }
+
+            var spTree = slide.Document.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+            if (spTree is null) continue;
+
+            var idx = 0;
+            foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
+            {
+                idx++;
+                var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
+                foreach (var p in sp.Descendants(OpenXmlNamespaces.A + "p"))
+                {
+                    foreach (var run in p.Elements(OpenXmlNamespaces.A + "r"))
+                    {
+                        var text = run.Element(OpenXmlNamespaces.A + "t")?.Value;
+                        if (string.IsNullOrWhiteSpace(text)) continue;
+
+                        discovered++;
+                        var style = ctx.StyleResolver.Resolve(slide.SlidePart, sp, p, run);
+                        if (style.FontSizePt is null || string.IsNullOrWhiteSpace(style.EastAsianFont))
+                        {
+                            findings.Add(new RuleFinding(
+                                RuleId, slide.SlideNumber, shapeName, shapeId,
+                                RuleStatus.Indeterminate, FindingSeverity.Info,
+                                "华文行楷 >= 56 pt", $"{style.EastAsianFont ?? "unresolved"} {style.FontSizePt?.ToString("F1") ?? "unresolved"}",
+                                "Divider slide title font/size could not be fully resolved."));
+                            continue;
+                        }
+
+                        inspected++;
+                        if (!style.EastAsianFont.Contains("行楷", StringComparison.OrdinalIgnoreCase) || style.FontSizePt.Value < 55.9)
+                        {
+                            findings.Add(new RuleFinding(
+                                RuleId, slide.SlideNumber, shapeName, shapeId,
+                                RuleStatus.Violated, FindingSeverity.Warning,
+                                "华文行楷, >= 56 pt (推荐 80 pt)", $"{style.EastAsianFont}, {style.FontSizePt.Value:F1} pt",
+                                $"Divider slide title '{text.Trim()}' has not been brand-styled."));
+                        }
+                    }
+                }
+            }
+        }
+
+        return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, skipped, 0), findings);
+    }
+}

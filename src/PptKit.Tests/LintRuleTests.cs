@@ -194,4 +194,20 @@ public sealed class LintRuleTests : IDisposable
         Assert.Equal(1, outcome.Coverage.Inspected);
         Assert.Equal(1, outcome.Coverage.Skipped);
     }
+
+    [Fact]
+    public void BrandDivider_WithoutXingkaiOrBelow56Pt_IsRejected()
+    {
+        var pptx = TestDeckBuilder.CreateMinimalDeck(_tempDir, "divider-bad.pptx", (_, slidePart) =>
+        {
+            slidePart.Slide.CommonSlideData!.ShapeTree!.Append(
+                TestDeckBuilder.CreateTextBox(2, "DividerTitle", "第1课时", eaFont: "微软雅黑", sizeCentiPt: 4000, bold: true));
+            slidePart.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        var report = _engine.Lint(pptx, new HashSet<string> { "SLIDE.BRAND.DIVIDER_AND_SPECIAL" });
+        var outcome = Assert.Single(report.Rules);
+        Assert.Equal(RuleStatus.Violated, outcome.Status);
+        Assert.Equal(1, outcome.ViolationCount);
+    }
 }

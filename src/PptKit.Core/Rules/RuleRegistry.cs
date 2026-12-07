@@ -20,7 +20,8 @@ public static class RuleRegistry
         new HighlightBoxUnifiedRule(),
         new DecorativeEffectsRule(),
         new LayoutBoundsRule(),
-        new LayoutPictureOverlapRule()
+        new LayoutPictureOverlapRule(),
+        new BrandDividerAndSpecialRule()
     ];
 
     public static RuleOutcome BuildManualOrUnimplementedOutcome(RuleDefinition def) =>

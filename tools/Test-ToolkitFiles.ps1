@@ -41,6 +41,7 @@ $required = @(
     'docs\产品需求与工程路线图.md',
     'docs\架构审查与规范落实重构.md',
     'docs\规范规则覆盖索引.md',
+    'docs\MTEF公式解析可行性评估.md',
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
     'config\physics-ppt-style.config.json',

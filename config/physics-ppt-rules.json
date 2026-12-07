@@ -344,6 +344,28 @@
       "lintImplementation": "ManualOnly",
       "fixImplementation": "None",
       "verificationMethod": "始终输出 Indeterminate（需真实宿主渲染与人工/AI视觉确认），不可由静态检查替代"
+    },
+    {
+      "id": "SLIDE.BRAND.DIVIDER_AND_SPECIAL",
+      "name": "品牌特殊页与分隔页规范（80pt 华文行楷 / 内容页去角标）",
+      "domain": "Brand",
+      "riskLevel": "R1",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "DividerAndSpecialSlides",
+      "targetState": "分隔页标题使用华文行楷且字号 >= 56 pt（推荐 80 pt）；普通内容页不保留残留旧版品牌角标",
+      "allowedProperties": [],
+      "exemptions": [
+        "纯内容页不加品牌背景或角标",
+        "分隔页按实际宽度自适应降号至 >= 56 pt"
+      ],
+      "configBindings": [
+        "styleConfig:colors.emphasisRed",
+        "styleConfig:colors.sectionTitle"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "LegacyPowerShell",
+      "verificationMethod": "识别分隔页文本字体族与有效字号（>= 56 pt），并结合品牌页图片资产验收"
     }
   ]
 }
