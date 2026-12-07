@@ -1,0 +1,117 @@
+using DocumentFormat.OpenXml.Packaging;
+using System.Xml.Linq;
+
+namespace PptKit.Core.OpenXml;
+
+public static class OpenXmlNamespaces
+{
+    public static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main";
+    public static readonly XNamespace A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    public static readonly XNamespace A14 = "http://schemas.microsoft.com/office/drawing/2010/main";
+    public static readonly XNamespace M = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+    public static readonly XNamespace R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    public static readonly XNamespace Mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+}
+
+public enum SlideRole
+{
+    Content,
+    Cover,
+    End,
+    Resource,
+    LinkHub,
+    Divider,
+    Blank
+}
+
+public static class SlideRoleClassifier
+{
+    private static readonly string[] DividerExactPatterns = ["拓展", "例题", "课堂小结", "随堂练习", "课后作业"];
+
+    public static IReadOnlyList<SlidePart> GetSlidePartsInPresentationOrder(PresentationPart? presentationPart)
+    {
+        var result = new List<SlidePart>();
+        var slideIdList = presentationPart?.Presentation?.SlideIdList;
+        if (presentationPart is null || slideIdList is null) return result;
+
+        foreach (var slideId in slideIdList.Elements<DocumentFormat.OpenXml.Presentation.SlideId>())
+        {
+            var relId = slideId.RelationshipId?.Value;
+            if (string.IsNullOrEmpty(relId)) continue;
+            if (presentationPart.GetPartById(relId) is SlidePart part)
+                result.Add(part);
+        }
+        return result;
+    }
+
+    public static SlideRole ClassifySlide(XDocument slideDoc)
+    {
+        var spTree = slideDoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+        if (spTree is null) return SlideRole.Blank;
+
+        var visualElements = spTree.Elements()
+            .Where(e => e.Name == OpenXmlNamespaces.P + "sp"
+                     || e.Name == OpenXmlNamespaces.P + "pic"
+                     || e.Name == OpenXmlNamespaces.P + "grpSp"
+                     || e.Name == OpenXmlNamespaces.P + "graphicFrame")
+            .ToList();
+
+        if (visualElements.Count == 0) return SlideRole.Blank;
+
+        var allText = string.Join("\n", slideDoc.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value));
+        if (allText.Contains("知乎主页", StringComparison.Ordinal)) return SlideRole.Cover;
+        if (allText.Contains("课件下载地址", StringComparison.Ordinal)) return SlideRole.Resource;
+        if (allText.Contains("网盘群", StringComparison.Ordinal)) return SlideRole.LinkHub;
+        if (System.Text.RegularExpressions.Regex.IsMatch(allText, @"\bEND\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            return SlideRole.End;
+
+        var hasPictures = visualElements.Any(e => e.Name == OpenXmlNamespaces.P + "pic");
+        var textShapes = visualElements
+            .Where(e => e.Name == OpenXmlNamespaces.P + "sp")
+            .Select(e => string.Concat(e.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value)).Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .ToList();
+
+        if (!hasPictures && textShapes.Count == 1)
+        {
+            var single = textShapes[0];
+            if (single.Length <= 20 &&
+                (System.Text.RegularExpressions.Regex.IsMatch(single, @"^第[一二三四五六七八九十\d]+课时")
+                 || DividerExactPatterns.Contains(single, StringComparer.Ordinal)))
+            {
+                return SlideRole.Divider;
+            }
+        }
+
+        return SlideRole.Content;
+    }
+
+    public static bool IsSpecialExemptSlide(SlideRole role) =>
+        role is SlideRole.Cover or SlideRole.End or SlideRole.Resource or SlideRole.LinkHub or SlideRole.Divider or SlideRole.Blank;
+
+    public static string? GetPlaceholderType(XElement shapeElement) =>
+        shapeElement.Element(OpenXmlNamespaces.P + "nvSpPr")
+            ?.Element(OpenXmlNamespaces.P + "nvPr")
+            ?.Element(OpenXmlNamespaces.P + "ph")
+            ?.Attribute("type")?.Value;
+
+    public static bool IsFooterOrMetadataPlaceholder(XElement shapeElement)
+    {
+        var phType = GetPlaceholderType(shapeElement);
+        return phType is "ftr" or "sldNum" or "dt";
+    }
+
+    public static bool IsTitlePlaceholder(XElement shapeElement)
+    {
+        var phType = GetPlaceholderType(shapeElement);
+        return phType is "title" or "ctrTitle" or "subTitle";
+    }
+
+    public static (string Id, string Name) GetShapeIdentity(XElement shapeElement, int fallbackIndex)
+    {
+        var cNvPr = shapeElement.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault();
+        var id = cNvPr?.Attribute("id")?.Value ?? fallbackIndex.ToString();
+        var name = cNvPr?.Attribute("name")?.Value ?? $"Shape#{fallbackIndex}";
+        return (id, name);
+    }
+}

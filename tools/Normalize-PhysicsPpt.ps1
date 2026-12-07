@@ -282,7 +282,7 @@ $script:Style = [pscustomobject]@{
     ColorFormulaBlueHex   = Get-ConfigValue 'colors' 'formulaBlue'   '#004C99'
     ColorExperimentGreen  = Convert-HexToRgbInt (Get-ConfigValue 'colors' 'experimentGreen' '#006B3C')
     ColorExperimentGreenHex = Get-ConfigValue 'colors' 'experimentGreen' '#006B3C'
-    ColorYellowFill       = Convert-HexToRgbInt (Get-ConfigValue 'colors' 'yellowFill'    '#FFF2CC')
+    ColorYellowFill       = Convert-HexToRgbInt (Get-ConfigValue 'colors' 'yellowFill'    '#FFFFCC')
     ColorYellowBorder     = Convert-HexToRgbInt (Get-ConfigValue 'colors' 'yellowBorder'  '#D6A300')
 }
 

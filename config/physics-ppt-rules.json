@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07",
+  "description": "初中物理PPT个人规范唯一可执行规则注册表：统一登记每条规范的编号、适用范围、自动化级别、参数绑定、豁免边界与验证归宿。",
+  "configSources": {
+    "styleConfig": "config/physics-ppt-style.config.json",
+    "symbolsConfig": "config/physics-symbols.json"
+  },
+  "rules": [
+    {
+      "id": "PACKAGE.OPENXML.VALID",
+      "name": "OpenXML 包结构合法性",
+      "domain": "Structure",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "PresentationPackage",
+      "targetState": "OpenXmlValidator 0 阻断性结构错误，幻灯片数量 > 0",
+      "allowedProperties": [],
+      "exemptions": [
+        "OpenXML SDK 已知两类良性扩展文案（leaf element / main:rPr invalid child element）"
+      ],
+      "configBindings": [],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "DocumentFormat.OpenXml.Validation.OpenXmlValidator"
+    },
+    {
+      "id": "SLIDE.ASPECT_RATIO.16X9",
+      "name": "页面宽屏比例 16:9",
+      "domain": "PageSpec",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "Presentation",
+      "targetState": "画布宽高比约 16:9（允许 ±0.03 容差）",
+      "allowedProperties": [],
+      "exemptions": [],
+      "configBindings": [],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "读取 p:sldSz cx/cy 计算宽高比"
+    },
+    {
+      "id": "SLIDE.TRANSITION.ADVANCE_ON_CLICK",
+      "name": "全页关闭单击鼠标换片（防误触）",
+      "domain": "TeachingBehavior",
+      "riskLevel": "R1",
+      "automationLevel": "AutoFix",
+      "enabled": true,
+      "scope": "AllSlides",
+      "targetState": "所有幻灯片 p:transition/@advClick = 0（保留原有自动计时与切换效果）",
+      "allowedProperties": [
+        "p:transition/@advClick"
+      ],
+      "exemptions": [
+        "显式启用 KeepAdvanceOnClick 时豁免"
+      ],
+      "configBindings": [
+        "styleConfig:rules.disableAdvanceOnClick"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "PptKit",
+      "verificationMethod": "保存后重开验证每页 p:transition/@advClick 显式等于 0"
+    },
+    {
+      "id": "FORMULA.CARRIER.NO_ACTIVE_OLE",
+      "name": "交付件激活路径无残余 MathType/OLE 公式",
+      "domain": "Formula",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "AllSlides",
+      "targetState": "激活路径（排除 mc:Fallback 保留副本）Equation.* OLE 计数 = 0",
+      "allowedProperties": [],
+      "exemptions": [
+        "mc:AlternateContent/mc:Fallback 内保留的兼容副本不计入激活残余"
+      ],
+      "configBindings": [
+        "styleConfig:formulaProcessing.defaultMode"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "LegacyPowerShell",
+      "verificationMethod": "解析 slide XML 与 rels，统计激活路径 p:oleObj[@progId^='Equation.'] 去重实体"
+    },
+    {
+      "id": "SYMBOL.GB3102.CELSIUS_SPACE",
+      "name": "摄氏度符号内部严禁空格",
+      "domain": "Symbol",
+      "riskLevel": "R1",
+      "automationLevel": "AutoFix",
+      "enabled": true,
+      "scope": "BodyTextRuns",
+      "targetState": "不存在 '° C' 等在度符号与 C 之间插入空格的写法，统一紧凑写法",
+      "allowedProperties": [
+        "a:t(°\\s+C -> °C)"
+      ],
+      "exemptions": [
+        "特殊页（封面/结尾/资源/网盘群）保留原状"
+      ],
+      "configBindings": [
+        "symbolsConfig:formattingRules.forbidSpaceInsideCelsius"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "PptKit",
+      "verificationMethod": "扫描所有普通正文 run，匹配 °\\s+C 正则"
+    },
+    {
+      "id": "SYMBOL.GB3102.UPRIGHT_UNITS",
+      "name": "物理单位必须正体（GB/T 3102）",
+      "domain": "Symbol",
+      "riskLevel": "R1",
+      "automationLevel": "AutoFix",
+      "enabled": true,
+      "scope": "BodyTextRuns",
+      "targetState": "正文中“数值+物理单位”所在 run 不得设为斜体（i=0）",
+      "allowedProperties": [
+        "a:rPr/@i"
+      ],
+      "exemptions": [
+        "特殊页（封面/结尾/资源/网盘群）与无上下文歧义单字母量符号不误伤"
+      ],
+      "configBindings": [
+        "symbolsConfig:uprightRequired.units"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "PptKit",
+      "verificationMethod": "消费 config/physics-symbols.json 单位表，按有效继承斜体属性校验数值+单位 run"
+    },
+    {
+      "id": "SYMBOL.GB3102.QUANTITY_ITALIC",
+      "name": "物理量符号斜体语义规范（GB/T 3102）",
+      "domain": "Symbol",
+      "riskLevel": "R2",
+      "automationLevel": "ManualReview",
+      "enabled": true,
+      "scope": "BodyAndFormulaText",
+      "targetState": "物理量符号（m, V, I, U, R 等）斜体；存在一符多义（如 m 质量/米、A 点/安培）需结合上下文判断",
+      "allowedProperties": [],
+      "exemptions": [
+        "因单字母在中文物理语境下存在单位/几何点/选项字母歧义，不作无上下文自动改写"
+      ],
+      "configBindings": [
+        "symbolsConfig:italicRequired.quantitySymbols"
+      ],
+      "lintImplementation": "ManualOnly",
+      "fixImplementation": "None",
+      "verificationMethod": "输出 Indeterminate/人工复核提醒，结合视觉与上下文判断"
+    },
+    {
+      "id": "TEXT.FONT.FAMILY",
+      "name": "字体族统一规范（微软雅黑 / Arial / Cambria Math）",
+      "domain": "Typography",
+      "riskLevel": "R1",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "ContentSlideTextRuns",
+      "targetState": "中文使用微软雅黑，英文/数字使用 Arial（或继承微软雅黑），公式使用 Cambria Math + 宋体中文角标",
+      "allowedProperties": [
+        "a:rPr/a:latin",
+        "a:rPr/a:ea"
+      ],
+      "exemptions": [
+        "特殊页（封面/结尾/资源/网盘群）与分隔页（华文行楷）豁免",
+        "分组对象与无法解析继承链的占位符标记为 Indeterminate"
+      ],
+      "configBindings": [
+        "styleConfig:fonts.chinese",
+        "styleConfig:fonts.latin",
+        "styleConfig:fonts.math",
+        "styleConfig:fonts.mathEastAsian"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "LegacyPowerShell",
+      "verificationMethod": "解析 Run -> Paragraph -> Layout -> Master -> Theme 有效字体族后比对白名单"
+    },
+    {
+      "id": "TEXT.FONT.SIZE_CAP",
+      "name": "正文字号封顶 36 pt",
+      "domain": "Typography",
+      "riskLevel": "R1",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "ContentSlideBodyRuns",
+      "targetState": "普通正文有效字号 <= 36 pt；标题占位符、分隔页及 >=56 pt 展示大字不封顶",
+      "allowedProperties": [
+        "a:rPr/@sz"
+      ],
+      "exemptions": [
+        "标题占位符、特殊页、分隔页与 >= displayTitleMin(56pt) 展示性大字"
+      ],
+      "configBindings": [
+        "styleConfig:fontSizes.bodyMax",
+        "styleConfig:fontSizes.displayTitleMin"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "LegacyPowerShell",
+      "verificationMethod": "解析有效继承字号，校验正文 run 是否超过 bodyMax"
+    },
+    {
+      "id": "TEXT.FONT.SIZE_MIN",
+      "name": "课堂可视最小字号告警（>= 24 pt）",
+      "domain": "Typography",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "ContentSlideBodyRuns",
+      "targetState": "正文有效字号 >= 24 pt（低于 24 pt 告警，不强制放大防溢出）",
+      "allowedProperties": [],
+      "exemptions": [
+        "页脚、页码占位符与特殊页"
+      ],
+      "configBindings": [
+        "styleConfig:fontSizes.minimum",
+        "styleConfig:fontSizes.footer"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "解析有效继承字号，低于 minimum 报 Warning/Violated"
+    },
+    {
+      "id": "TEXT.BOLD.VISIBILITY",
+      "name": "课室投影全册加粗与豁免边界",
+      "domain": "Typography",
+      "riskLevel": "R1",
+      "automationLevel": "AutoFix",
+      "enabled": true,
+      "scope": "ContentSlideBodyAndFormulaRuns",
+      "targetState": "普通内容页正文与公式 run 有效字重 b=1；页脚/页码/特殊页/保留表格/组合对象严格豁免不强改",
+      "allowedProperties": [
+        "a:rPr/@b",
+        "a:endParaRPr/@b"
+      ],
+      "exemptions": [
+        "特殊页（封面/结尾/资源/网盘群）",
+        "页脚与页码占位符（ftr / sldNum / dt）",
+        "表格（默认保留原状，标 NotApplicable）",
+        "组合对象（默认跳过，标 Indeterminate）"
+      ],
+      "configBindings": [
+        "styleConfig:fontSizes.footer"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "PptKit",
+      "verificationMethod": "保存后重开校验内容页非豁免 run 的有效加粗属性，且证明豁免对象未被篡改"
+    },
+    {
+      "id": "BOX.HIGHLIGHT.UNIFIED",
+      "name": "重点结论框与媒体标签统一规范",
+      "domain": "HighlightBox",
+      "riskLevel": "R1",
+      "automationLevel": "AutoFix",
+      "enabled": true,
+      "scope": "ContentSlideHighlightShapes",
+      "targetState": "淡黄/亮黄结论框统一底色 #FFFFCC、边框 #D6A300 2pt、圆角 adj=0.1；媒体标签统一底色 #FFD966",
+      "allowedProperties": [
+        "a:solidFill/a:srgbClr",
+        "a:ln",
+        "a:prstGeom(roundRect,adj=10000)"
+      ],
+      "exemptions": [
+        "特殊页与组合对象内部形状"
+      ],
+      "configBindings": [
+        "styleConfig:colors.yellowFill",
+        "styleConfig:colors.yellowBorder",
+        "styleConfig:colors.videoYellow",
+        "styleConfig:styleRules[STYLE.HIGHLIGHT.BOX_SHAPE]"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "PptKit",
+      "verificationMethod": "纯 OpenXML 读取形状 solidFill / ln / prstGeom 校验并支持计划化改写"
+    },
+    {
+      "id": "STYLE.DECORATIVE.EFFECTS",
+      "name": "清理非必要装饰效果（阴影/发光/柔边）",
+      "domain": "Decoration",
+      "riskLevel": "R1",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "ContentSlideTextShapes",
+      "targetState": "普通内容页文本框不含 a:effectLst 中的外阴影/发光/柔边装饰",
+      "allowedProperties": [
+        "a:effectLst"
+      ],
+      "exemptions": [
+        "特殊页、图片与品牌图标"
+      ],
+      "configBindings": [
+        "styleConfig:styleRules[STYLE.DECORATIVE.EFFECTS]"
+      ],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "LegacyPowerShell",
+      "verificationMethod": "扫描内容页文本框 a:spPr/a:effectLst 装饰节点"
+    },
+    {
+      "id": "LAYOUT.BOUNDS.OUT_OF_SLIDE",
+      "name": "对象出页越界体检",
+      "domain": "Layout",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "TopLevelShapesAndPictures",
+      "targetState": "顶层文本框与图片包围盒位于画布安全边界内（容差 2 pt）",
+      "allowedProperties": [],
+      "exemptions": [
+        "全屏背景图或刻意出血的特殊页装饰图"
+      ],
+      "configBindings": [],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "基于 a:xfrm off/ext 计算 pt 坐标对比画布宽高"
+    },
+    {
+      "id": "LAYOUT.OVERLAP.PICTURE_COVERS_TEXT",
+      "name": "顶层图片遮挡底层文字体检",
+      "domain": "Layout",
+      "riskLevel": "R0",
+      "automationLevel": "LintOnly",
+      "enabled": true,
+      "scope": "TopLevelShapesAndPictures",
+      "targetState": "高 z-order 图片不遮挡低 z-order 文本框面积 >= 15%（含动画元素降级为提示）",
+      "allowedProperties": [],
+      "exemptions": [
+        "分步动画控场元素标注 Info 交人工复核"
+      ],
+      "configBindings": [],
+      "lintImplementation": "PptKit",
+      "fixImplementation": "None",
+      "verificationMethod": "按 spTree z-order 与 timing spid 计算交集面积比"
+    },
+    {
+      "id": "CONTENT.TEACHING_JUDGMENT.MANUAL",
+      "name": "教学内容准确性、图示清晰度与真实投影视觉验收",
+      "domain": "VisualAndPedagogy",
+      "riskLevel": "R0",
+      "automationLevel": "ManualReview",
+      "enabled": true,
+      "scope": "FinalRenderedSlides",
+      "targetState": "经 PowerPoint 实际导出 PDF/PNG、odiff 差分与教师/AI 只读视觉复核确认无换行挤压、无裁切且教学内容准确",
+      "allowedProperties": [],
+      "exemptions": [],
+      "configBindings": [],
+      "lintImplementation": "ManualOnly",
+      "fixImplementation": "None",
+      "verificationMethod": "始终输出 Indeterminate（需真实宿主渲染与人工/AI视觉确认），不可由静态检查替代"
+    }
+  ]
+}

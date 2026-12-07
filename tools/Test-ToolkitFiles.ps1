@@ -40,10 +40,12 @@ $required = @(
     'docs\编码与兼容性规范.md',
     'docs\产品需求与工程路线图.md',
     'docs\架构审查与规范落实重构.md',
+    'docs\规范规则覆盖索引.md',
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
     'config\physics-ppt-style.config.json',
     'config\physics-symbols.json',
+    'config\physics-ppt-rules.json',
     'tools\Normalize-PhysicsPpt.ps1',
     'tools\Export-FormulaOmmlCandidates.ps1',
     'tools\PhysicsPpt.Formula.ps1',
@@ -1854,5 +1856,11 @@ $aiImportContent = Get-Content -LiteralPath (Join-Path $root 'tools\Import-PptxA
 if ($aiImportContent -match 'PowerPoint\.Application|Presentations\.Open|SaveAs|Normalize-PhysicsPpt') { throw 'AI review import must remain read-only and must not access PPTX automation.' }
 
 & (Join-Path $root 'tools\Test-PhysicsPptPolicy.ps1')
+
+# --- PptKit (.NET 10 OpenXML core) build & xUnit negative/slice regression gate ---
+$pptKitTestsProj = Join-Path $root 'src\PptKit.Tests\PptKit.Tests.csproj'
+if (-not (Test-Path -LiteralPath $pptKitTestsProj)) { throw "Missing PptKit tests project: $pptKitTestsProj" }
+& dotnet test $pptKitTestsProj -c Release --nologo --verbosity minimal
+if ($LASTEXITCODE -ne 0) { throw "PptKit xUnit regression gate failed (exit $LASTEXITCODE)." }
 
 Write-Host 'Toolkit self-check passed.'

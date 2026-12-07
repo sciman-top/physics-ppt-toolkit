@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="PptKit.Cli/PptKit.Cli.csproj" />
+  <Project Path="PptKit.Core/PptKit.Core.csproj" />
+  <Project Path="PptKit.Tests/PptKit.Tests.csproj" />
+</Solution>
