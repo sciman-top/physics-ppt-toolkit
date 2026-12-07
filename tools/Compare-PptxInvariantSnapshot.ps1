@@ -8,6 +8,8 @@ param(
     [Parameter(Mandatory = $true)][string]$AfterPath,
     [string]$OutputPath,
     [switch]$AllowAdvanceOnClickDisable,
+    [switch]$RequireAdvanceOnClickDisabled,
+    [switch]$TeachingBehaviorOnly,
     [switch]$AllowReviewedFormulaConversion
 )
 
@@ -86,6 +88,9 @@ Compare-GeometryValue $rows 'slideHeight' (Get-SnapshotProperty $before 'slideHe
 $beforeSlides = Get-SnapshotList $before 'slides'; $afterSlides = Get-SnapshotList $after 'slides'
 Compare-Value $rows 'slides.length' $beforeSlides.Count $afterSlides.Count 'Blocker'
 foreach ($snapshot in @($before, $after)) {
+    if ([int](Get-SnapshotProperty $snapshot 'slideCount') -le 0) {
+        Add-Difference $rows 'slideCount.validity' 'positive slide count required' (Get-SnapshotProperty $snapshot 'slideCount') 'Blocker'
+    }
     $snapshotSlides = Get-SnapshotList $snapshot 'slides'
     if ($snapshotSlides.Count -ne (Get-SnapshotProperty $snapshot 'slideCount')) {
         Add-Difference $rows 'slides.declaredCount' (Get-SnapshotProperty $snapshot 'slideCount') $snapshotSlides.Count 'Blocker'
@@ -104,7 +109,7 @@ for ($i = 0; $i -lt $slideCount; $i++) {
             Add-Difference $rows "$prefix.$readStatusProperty" $beforeReadStatus $afterReadStatus 'Blocker'
         } elseif ($beforeReadStatus -ne 'Readable') {
             # Stable unreadable in both snapshots: source-inherited, not a change.
-            Add-Difference $rows "$prefix.$readStatusProperty" $beforeReadStatus $afterReadStatus 'AllowedChange'
+            Add-Difference $rows "$prefix.$readStatusProperty" $beforeReadStatus $afterReadStatus 'NeedsReview'
         }
     }
     $beforeUnreadableShapeCount = Get-SnapshotProperty $bs 'unreadableShapeCount'
@@ -116,11 +121,14 @@ for ($i = 0; $i -lt $slideCount; $i++) {
     } elseif ([int]$afterUnreadableShapeCount -ne 0) {
         # A source shape that reads as Unreadable both before and after was
         # born unreadable in the source deck (15.2 slide5); it is not a change
-        # normalization made. Recorded as allowed, never silently dropped.
-        Add-Difference $rows "$prefix.unreadableShapeCount" $beforeUnreadableShapeCount $afterUnreadableShapeCount 'AllowedChange'
+        # normalization made. It still leaves a preservation review obligation.
+        Add-Difference $rows "$prefix.unreadableShapeCount" $beforeUnreadableShapeCount $afterUnreadableShapeCount 'NeedsReview'
     }
     $beforeAdvanceOnClick = Get-SnapshotProperty (Get-SnapshotProperty $bs 'transition') 'advanceOnClick'
     $afterAdvanceOnClick = Get-SnapshotProperty (Get-SnapshotProperty $as 'transition') 'advanceOnClick'
+    if ($RequireAdvanceOnClickDisabled -and "$afterAdvanceOnClick" -cne '0') {
+        Add-Difference $rows "$prefix.transition.advanceOnClick.required" '0' "$afterAdvanceOnClick" 'Blocker'
+    }
     if ("$beforeAdvanceOnClick" -ne "$afterAdvanceOnClick") {
         # A missing/failed read must never silently qualify as the allowed
         # disable: [int]$null is 0, which would masquerade as a transition to
@@ -161,7 +169,7 @@ for ($i = 0; $i -lt $slideCount; $i++) {
         } elseif ($beforeShapeReadStatus -ne 'Readable') {
             # Stable in both snapshots: the shape was unreadable in the source
             # deck itself. Not a normalization change; keep it visible.
-            Add-Difference $rows "$prefix.shapes[$id].readStatus" $beforeShapeReadStatus $afterShapeReadStatus 'AllowedChange'
+            Add-Difference $rows "$prefix.shapes[$id].readStatus" $beforeShapeReadStatus $afterShapeReadStatus 'NeedsReview'
         }
         foreach ($property in @('left','top','width','height','rotation')) {
             Compare-GeometryValue $rows "$prefix.shapes[$id].$property" $b.$property $a.$property 'Blocker'
@@ -231,13 +239,24 @@ Compare-Value $rows 'package.relationships' (Get-CanonicalRelationshipText (Get-
 Compare-Value $rows 'package.media' (Get-CanonicalMediaText (Get-SnapshotList $beforePackage 'media')) (Get-CanonicalMediaText (Get-SnapshotList $afterPackage 'media')) 'Blocker'
 
 $differenceArray = @($rows.ToArray())
+if ($TeachingBehaviorOnly) {
+    # Later style stages intentionally change colors, branding and geometry.
+    # This restricted comparison proves only teaching behavior, never layout.
+    $differenceArray = @($differenceArray | Where-Object {
+        $_.path -match '^(slideCount|slides\.length|slides\.declaredCount)' -or
+        $_.path -match '^slides\[\d+\]\.(index|slideId|hidden|slideReadStatus|animationReadStatus|transitionReadStatus|transition\.|animations)'
+    })
+}
 $blockerCount = @($differenceArray | Where-Object { $_.kind -eq 'Blocker' }).Count
 $result = [pscustomobject]@{
     schemaVersion = 1
+    comparisonScope = if ($TeachingBehaviorOnly) { 'TeachingBehaviorOnly' } else { 'NormalizationInvariants' }
     before = [System.IO.Path]::GetFullPath($BeforePath)
     after = [System.IO.Path]::GetFullPath($AfterPath)
     passed = ($blockerCount -eq 0)
     blockerCount = $blockerCount
+    needsReviewCount = @($differenceArray | Where-Object { $_.kind -eq 'NeedsReview' }).Count
+    coverageComplete = (@($differenceArray | Where-Object { $_.kind -eq 'NeedsReview' }).Count -eq 0)
     allowedChangeCount = @($differenceArray | Where-Object { $_.kind -eq 'AllowedChange' }).Count
     differences = $differenceArray
 }

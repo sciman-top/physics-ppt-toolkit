@@ -20,8 +20,9 @@
   orange/red border (white boxes without any border are plain text and stay
   untouched).  The media-tag family covers the amber (#FFDB93) video chips.
 
-  Text content, shape position/size, animation and pictures/OLE objects are
-  never modified; grouped shapes are skipped by default and only counted.
+  Text content, animation and pictures/OLE objects are never modified.
+  Conclusion boxes may expand horizontally within slide margins to fit text;
+  other geometry is restored. Grouped shapes are skipped and only counted.
   The input PPTX is never modified: output goes to a fresh versioned
   delivery folder with a per-shape CSV report and an original backup.
 

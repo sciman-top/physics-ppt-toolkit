@@ -39,6 +39,7 @@ $required = @(
     'docs\公式GoldSet编制SOP.md',
     'docs\编码与兼容性规范.md',
     'docs\产品需求与工程路线图.md',
+    'docs\架构审查与规范落实重构.md',
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
     'config\physics-ppt-style.config.json',

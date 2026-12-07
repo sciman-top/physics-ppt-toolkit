@@ -228,30 +228,41 @@ function Get-SlideSnapshot {
     $animationRows = New-Object System.Collections.Generic.List[object]
     $animationReadFailed = $false
     try {
-        $sequence = $Slide.TimeLine.MainSequence
-        $sequenceCount = [int]$sequence.Count
-        for ($i = 1; $i -le $sequenceCount; $i++) {
-            $effect = $sequence.Item($i)
-            $timing = Get-SafeComProperty $effect 'Timing' $null ([ref]$animationReadFailed)
-            $effectShape = Get-SafeComProperty $effect 'Shape' $null ([ref]$animationReadFailed)
-            # TriggerShape is legitimately null for ordinary click/timing
-            # animations; its absence is not a read failure.
-            $triggerShape = Get-SafeComProperty $timing 'TriggerShape' $null
-            $triggerShapeId = 0
-            if ($null -ne $triggerShape) {
-                $triggerShapeId = [int](Get-SafeComProperty $triggerShape 'Id' 0 ([ref]$animationReadFailed))
+        $timeline = $Slide.TimeLine
+        $sequences = New-Object System.Collections.Generic.List[object]
+        $sequences.Add([pscustomobject]@{ kind = 'Main'; index = 0; value = $timeline.MainSequence }) | Out-Null
+        $interactive = $timeline.InteractiveSequences
+        for ($sequenceIndex = 1; $sequenceIndex -le [int]$interactive.Count; $sequenceIndex++) {
+            $sequences.Add([pscustomobject]@{ kind = 'Interactive'; index = $sequenceIndex; value = $interactive.Item($sequenceIndex) }) | Out-Null
+        }
+        foreach ($sequenceRecord in $sequences) {
+            $sequence = $sequenceRecord.value
+            $sequenceCount = [int]$sequence.Count
+            for ($i = 1; $i -le $sequenceCount; $i++) {
+                $effect = $sequence.Item($i)
+                $timing = Get-SafeComProperty $effect 'Timing' $null ([ref]$animationReadFailed)
+                $effectShape = Get-SafeComProperty $effect 'Shape' $null ([ref]$animationReadFailed)
+                # TriggerShape is legitimately null for ordinary click/timing
+                # animations; its absence is not a read failure.
+                $triggerShape = Get-SafeComProperty $timing 'TriggerShape' $null
+                $triggerShapeId = 0
+                if ($null -ne $triggerShape) {
+                    $triggerShapeId = [int](Get-SafeComProperty $triggerShape 'Id' 0 ([ref]$animationReadFailed))
+                }
+                $animationRows.Add([pscustomobject]@{
+                    sequenceKind = $sequenceRecord.kind
+                    sequenceIndex = $sequenceRecord.index
+                    index = $i
+                    shapeId = [int](Get-SafeComProperty $effectShape 'Id' 0 ([ref]$animationReadFailed))
+                    effectType = [int](Get-SafeComProperty $effect 'EffectType' 0 ([ref]$animationReadFailed))
+                    triggerType = [int](Get-SafeComProperty $timing 'TriggerType' 0 ([ref]$animationReadFailed))
+                    triggerShapeId = $triggerShapeId
+                    # Rounded so SaveAs float jitter in timing fields cannot become a
+                    # false blocker; millisecond precision is far below perception.
+                    duration = [Math]::Round([double](Get-SafeComProperty $timing 'Duration' 0 ([ref]$animationReadFailed)), 3)
+                    triggerDelayTime = [Math]::Round([double](Get-SafeComProperty $timing 'TriggerDelayTime' 0 ([ref]$animationReadFailed)), 3)
+                }) | Out-Null
             }
-            $animationRows.Add([pscustomobject]@{
-                index = $i
-                shapeId = [int](Get-SafeComProperty $effectShape 'Id' 0 ([ref]$animationReadFailed))
-                effectType = [int](Get-SafeComProperty $effect 'EffectType' 0 ([ref]$animationReadFailed))
-                triggerType = [int](Get-SafeComProperty $timing 'TriggerType' 0 ([ref]$animationReadFailed))
-                triggerShapeId = $triggerShapeId
-                # Rounded so SaveAs float jitter in timing fields cannot become a
-                # false blocker; millisecond precision is far below perception.
-                duration = [Math]::Round([double](Get-SafeComProperty $timing 'Duration' 0 ([ref]$animationReadFailed)), 3)
-                triggerDelayTime = [Math]::Round([double](Get-SafeComProperty $timing 'TriggerDelayTime' 0 ([ref]$animationReadFailed)), 3)
-            }) | Out-Null
         }
     } catch {
         $animationReadFailed = $true

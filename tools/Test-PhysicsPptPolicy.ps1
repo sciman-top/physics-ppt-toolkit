@@ -51,6 +51,29 @@ try {
     try { Invoke-BatchStep -StepName 'missing' -Outputs @((Join-Path $testRoot 'missing.txt')) -Action { } | Out-Null } catch { $missingOutputRejected = $true }
     if (-not $missingOutputRejected -or $batchSteps.Count -ne 2) { throw 'Missing batch output was recorded as Passed.' }
     $snapshotAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $toolRoot 'Export-PptxInvariantSnapshot.ps1'), [ref]$null, [ref]$null)
+    foreach ($snapshotFunction in @('Get-SafeComProperty', 'Get-SlideSnapshot')) {
+        Invoke-Expression ($snapshotAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $snapshotFunction }, $true) | Select-Object -First 1).Extent.Text
+    }
+    # Exercise the real slide snapshot collector: a trigger sequence is outside
+    # MainSequence and used to disappear from preservation evidence entirely.
+    $triggerEffect = [pscustomobject]@{
+        Shape = @{ Id = 9 }; EffectType = 1
+        Timing = @{ TriggerType = 4; TriggerShape = @{ Id = 8 }; Duration = 0.5; TriggerDelayTime = 0 }
+    }
+    $triggerSequence = [pscustomobject]@{ Count = 1; effect = $triggerEffect }
+    $triggerSequence | Add-Member ScriptMethod Item { param($index) return $this.effect }
+    $triggerSequences = [pscustomobject]@{ Count = 1; sequence = $triggerSequence }
+    $triggerSequences | Add-Member ScriptMethod Item { param($index) return $this.sequence }
+    $snapshotSlide = [pscustomobject]@{
+        SlideID = 256; Shapes = @()
+        TimeLine = @{ MainSequence = @{ Count = 0 }; InteractiveSequences = $triggerSequences }
+        SlideShowTransition = @{ Hidden = 0; AdvanceOnClick = 0; AdvanceOnTime = 0; AdvanceTime = 0; EntryEffect = 0; Speed = 0 }
+    }
+    $triggerSnapshot = Get-SlideSnapshot -Slide $snapshotSlide -Index 1
+    if ($triggerSnapshot.animationReadStatus -ne 'Readable' -or $triggerSnapshot.animations.Count -ne 1 -or
+        $triggerSnapshot.animations[0].sequenceKind -ne 'Interactive' -or $triggerSnapshot.animations[0].triggerShapeId -ne 8) {
+        throw 'Slide snapshot omitted the interactive trigger animation.'
+    }
     Invoke-Expression ($snapshotAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-RunFormatFingerprint' }, $true) | Select-Object -First 1).Extent.Text
     function New-FormatProbeShape {
         param([string[]]$Texts, [int[]]$Colors)
@@ -314,6 +337,56 @@ try {
     & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $afterPath -OutputPath $comparePath -AllowAdvanceOnClickDisable | Out-Null
     $comparison = Get-Content -LiteralPath $comparePath -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $comparison.passed -or $comparison.blockerCount -ne 0 -or $comparison.allowedChangeCount -ne 1) { throw 'Invariant comparison did not allow only AdvanceOnClick true -> false.' }
+    $missedTransition = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $beforePath -AllowAdvanceOnClickDisable -RequireAdvanceOnClickDisabled | ConvertFrom-Json
+    if ($missedTransition.passed) { throw 'Required anti-misclick target was not enforced when both snapshots retained AdvanceOnClick.' }
+    $requiredTransition = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $afterPath -AllowAdvanceOnClickDisable -RequireAdvanceOnClickDisabled | ConvertFrom-Json
+    if (-not $requiredTransition.passed) { throw 'Required anti-misclick target rejected the correctly disabled output.' }
+    $behaviorProbe = $afterObject | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+    $behaviorProbe.slides[0].shapes[0].left = 30
+    $behaviorProbe.slides[0].animations = @([pscustomobject]@{ sequenceKind = 'Interactive'; sequenceIndex = 1; shapeId = 2; triggerShapeId = 3 })
+    $behaviorProbe | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $blockedPath -Encoding UTF8
+    $behaviorChanged = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $blockedPath -TeachingBehaviorOnly -AllowAdvanceOnClickDisable | ConvertFrom-Json
+    if ($behaviorChanged.passed -or @($behaviorChanged.differences | Where-Object path -like '*left').Count -gt 0) {
+        throw 'Teaching-behavior comparison must catch animation changes without claiming geometry preservation.'
+    }
+    $behaviorProbe.slides[0].animations = @()
+    $behaviorProbe | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $blockedPath -Encoding UTF8
+    $styleOnlyChanged = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $blockedPath -TeachingBehaviorOnly -AllowAdvanceOnClickDisable | ConvertFrom-Json
+    if (-not $styleOnlyChanged.passed -or $styleOnlyChanged.comparisonScope -ne 'TeachingBehaviorOnly') { throw 'Teaching-behavior scope rejected intentional style geometry changes.' }
+
+    # A vacuous comparison is not evidence that a real presentation survived.
+    [IO.File]::WriteAllText($blockedPath, '{"slideCount":0,"slides":[]}')
+    $emptyComparison = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $blockedPath -AfterPath $blockedPath | ConvertFrom-Json
+    if ($emptyComparison.passed) { throw 'Invariant comparison accepted two zero-slide snapshots.' }
+    $unreadableProbe = $before | ConvertFrom-Json
+    $unreadableProbe.slides[0].animationReadStatus = 'Unreadable'
+    $unreadableProbe | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $blockedPath -Encoding UTF8
+    $unknownComparison = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $blockedPath -AfterPath $blockedPath | ConvertFrom-Json
+    if (-not $unknownComparison.passed -or $unknownComparison.coverageComplete -or $unknownComparison.needsReviewCount -ne 1 -or $unknownComparison.allowedChangeCount -ne 0) {
+        throw 'Stable unreadable evidence must require review rather than count as an allowed change.'
+    }
+    $reviewManifest = New-FullChainManifestProbe
+    $reviewManifest | Add-Member -NotePropertyName invariantGate -NotePropertyValue ([pscustomobject]@{
+        files = @([pscustomobject]@{ file = $chainInputPath; needsReviewCount = 1; coverageComplete = $false })
+    })
+    $unknownAssessment = Get-DeliveryGateAssessment -Manifest $reviewManifest -Mode NormalizeAndPdf -IncludeReviewArtifacts $false -IncludeVisualAudit $false
+    if (@($unknownAssessment.review | Where-Object { $_ -like '*invariant snapshot contains unreadable*' }).Count -ne 1) {
+        throw 'Delivery gate lost the invariant review requirement.'
+    }
+    $reviewManifest | Add-Member -NotePropertyName finalTeachingBehaviorGate -NotePropertyValue ([pscustomobject]@{
+        files = @([pscustomobject]@{ file = $chainInputPath; passed = $false; needsReviewCount = 0; error = 'changed trigger' })
+    })
+    $behaviorAssessment = Get-DeliveryGateAssessment -Manifest $reviewManifest -Mode NormalizeAndPdf -IncludeReviewArtifacts $false -IncludeVisualAudit $false
+    if (@($behaviorAssessment.blocked | Where-Object { $_ -like '*final teaching-behavior preservation failed*' }).Count -ne 1) { throw 'Final behavior failure did not block delivery.' }
+    $behaviorReceipt = $reviewManifest.finalTeachingBehaviorGate.files[0]
+    $behaviorReceipt.passed = $true
+    $reviewManifest.brandStageArtifacts.files[0].finalPptx = $chainInputPath
+    $behaviorReceipt | Add-Member -NotePropertyName finalPptxSha256 -NotePropertyValue (Get-FileSha256OrNull -Path $chainInputPath)
+    $boundBehaviorAssessment = Get-DeliveryGateAssessment -Manifest $reviewManifest -Mode NormalizeAndPdf -IncludeReviewArtifacts $false -IncludeVisualAudit $false
+    if (@($boundBehaviorAssessment.blocked | Where-Object { $_ -like '*teaching-behavior*' }).Count -gt 0) { throw 'Unchanged final teaching-behavior evidence was rejected.' }
+    $behaviorReceipt.finalPptxSha256 = ('f' * 64)
+    $staleBehaviorAssessment = Get-DeliveryGateAssessment -Manifest $reviewManifest -Mode NormalizeAndPdf -IncludeReviewArtifacts $false -IncludeVisualAudit $false
+    if (@($staleBehaviorAssessment.blocked | Where-Object { $_ -like '*not bound to delivered bytes*' }).Count -ne 1) { throw 'Stale final behavior evidence was accepted.' }
 
     $unauthorizedAdvanceResult = & (Join-Path $toolRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $beforePath -AfterPath $afterPath
     $unauthorizedAdvanceComparison = $unauthorizedAdvanceResult | ConvertFrom-Json

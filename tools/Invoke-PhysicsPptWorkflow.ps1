@@ -507,6 +507,34 @@ function Get-DeliveryGateAssessment {
     $blocked = New-Object System.Collections.Generic.List[string]
     $review = New-Object System.Collections.Generic.List[string]
     $requiresDeliveryArtifacts = ($Mode -ne 'CheckOnly')
+    $invariantEvidence = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'invariantGate' -DefaultValue $null
+    if ($requiresDeliveryArtifacts) {
+        foreach ($invariantFile in @((Get-ObjectPropertyValue -Object $invariantEvidence -PropertyName 'files' -DefaultValue @()))) {
+            if ([int](Get-ObjectPropertyValue -Object $invariantFile -PropertyName 'needsReviewCount' -DefaultValue 0) -gt 0) {
+                $review.Add("$($invariantFile.file): invariant snapshot contains unreadable properties; preservation requires review") | Out-Null
+            }
+        }
+        $finalBehavior = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'finalTeachingBehaviorGate' -DefaultValue $null
+        if ($null -ne $finalBehavior) {
+            $behaviorStages = @((Get-ObjectPropertyValue -Object (Get-ObjectPropertyValue -Object $Manifest -PropertyName 'brandStageArtifacts' -DefaultValue $null) -PropertyName 'files' -DefaultValue @()))
+            if (@($finalBehavior.files).Count -ne $behaviorStages.Count) {
+                $blocked.Add('Final teaching-behavior receipts do not cover every stage output.') | Out-Null
+            }
+            foreach ($behaviorFile in @($finalBehavior.files)) {
+                if (-not $behaviorFile.passed) {
+                    $blocked.Add("$($behaviorFile.file): final teaching-behavior preservation failed ($($behaviorFile.error))") | Out-Null
+                } elseif ($behaviorFile.needsReviewCount -gt 0) {
+                    $review.Add("$($behaviorFile.file): final teaching behavior contains unreadable properties") | Out-Null
+                }
+                $behaviorStage = @($behaviorStages | Where-Object { $_.file -eq $behaviorFile.file })
+                if ($behaviorStage.Count -ne 1 -or
+                    [string]::IsNullOrWhiteSpace([string](Get-ObjectPropertyValue -Object $behaviorFile -PropertyName 'finalPptxSha256' -DefaultValue '')) -or
+                    $behaviorFile.finalPptxSha256 -cne (Get-FileSha256OrNull -Path $behaviorStage[0].finalPptx)) {
+                    $blocked.Add("$($behaviorFile.file): final teaching-behavior receipt is not bound to delivered bytes") | Out-Null
+                }
+            }
+        }
+    }
     foreach ($failure in @((Get-ObjectPropertyValue -Object $Manifest -PropertyName 'fullChainFailures' -DefaultValue @()))) {
         $blocked.Add([string]$failure) | Out-Null
     }
@@ -1346,6 +1374,17 @@ function Write-Summary {
     $lines.Add("- 成功/已检查：$successCount")
     $lines.Add("- 失败：$failedCount")
     $lines.Add("- 不可变属性门禁阻断：$invariantBlockedCount")
+    $invariantReviewCount = 0
+    foreach ($invariantFile in @((Get-ObjectPropertyValue -Object $invariantGate -PropertyName 'files' -DefaultValue @()))) {
+        $invariantReviewCount += [int](Get-ObjectPropertyValue -Object $invariantFile -PropertyName 'needsReviewCount' -DefaultValue 0)
+    }
+    $lines.Add("- 不可变属性未读全待审项：$invariantReviewCount")
+    $finalBehaviorEvidence = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'finalTeachingBehaviorGate' -DefaultValue $null
+    if ($null -ne $finalBehaviorEvidence) {
+        $finalBehaviorFiles = @($finalBehaviorEvidence.files)
+        $finalBehaviorPassed = @($finalBehaviorFiles | Where-Object { $_.passed }).Count
+        $lines.Add("- 最终副本教学行为检查通过/总数：$finalBehaviorPassed / $($finalBehaviorFiles.Count)（页序、隐藏、动画与换片；不代表版式验收）")
+    }
     $lines.Add("- 宿主 AI 视觉门禁：$aiVisualReviewStatus")
     $lines.Add("- 交付状态：$deliveryStatus")
     $fullChainEnabled = [bool](Get-ObjectPropertyValue -Object $Manifest -PropertyName 'fullChainEnabled' -DefaultValue $false)
@@ -2879,9 +2918,11 @@ function Invoke-InvariantGate {
             } else {
                 & $snapshotScript -InputPath $file.FullName -OutputPath $beforeSnapshot | Out-Null
                 & $snapshotScript -InputPath $normalized -OutputPath $afterSnapshot | Out-Null
-                & $compareScript -BeforePath $beforeSnapshot -AfterPath $afterSnapshot -OutputPath $compareResult -AllowAdvanceOnClickDisable:$AllowAdvanceOnClickDisable | Out-Null
+                & $compareScript -BeforePath $beforeSnapshot -AfterPath $afterSnapshot -OutputPath $compareResult -AllowAdvanceOnClickDisable:$AllowAdvanceOnClickDisable -RequireAdvanceOnClickDisabled:$AllowAdvanceOnClickDisable | Out-Null
                 $comparison = Get-Content -LiteralPath $compareResult -Raw -Encoding UTF8 | ConvertFrom-Json
                 $item.passed = [bool]$comparison.passed
+                $item['needsReviewCount'] = [int](Get-ObjectPropertyValue -Object $comparison -PropertyName 'needsReviewCount' -DefaultValue 0)
+                $item['coverageComplete'] = [bool](Get-ObjectPropertyValue -Object $comparison -PropertyName 'coverageComplete' -DefaultValue $false)
                 $item.status = if ($item.passed) { 'Passed' } else { 'BlockedInvariantDifference' }
             }
         } catch {
@@ -2894,6 +2935,31 @@ function Invoke-InvariantGate {
     $itemArray = @($items.ToArray())
     $blocked = @($itemArray | Where-Object { $_.status -ne 'Passed' }).Count
     return [pscustomobject]@{ enabled = $true; status = if ($blocked -eq 0) { 'Passed' } else { 'Blocked' }; root = $gateRoot; blockedCount = $blocked; files = $itemArray }
+}
+
+function Invoke-FinalTeachingBehaviorGate {
+    param($Manifest, [string]$OutputRoot, [bool]$RequireAdvanceOnClickDisabled)
+    $items = New-Object System.Collections.Generic.List[object]
+    $gateRoot = Join-Path $OutputRoot '16_不可变快照'
+    foreach ($stageFile in @($Manifest.brandStageArtifacts.files)) {
+        $item = [ordered]@{ file = [string]$stageFile.file; passed = $false; needsReviewCount = 0; error = ''; comparison = ''; finalPptxSha256 = '' }
+        try {
+            $normalizedEvidence = @($Manifest.invariantGate.files | Where-Object { $_.file -eq $stageFile.file })
+            if ($normalizedEvidence.Count -ne 1) { throw 'Expected exactly one original invariant snapshot.' }
+            $stem = [string]$stageFile.deckStem
+            $finalSnapshot = Join-Path $gateRoot ($stem + '.final.json')
+            $comparisonPath = Join-Path $gateRoot ($stem + '.final-behavior.compare.json')
+            & (Join-Path $PSScriptRoot 'Export-PptxInvariantSnapshot.ps1') -InputPath $stageFile.finalPptx -OutputPath $finalSnapshot | Out-Null
+            & (Join-Path $PSScriptRoot 'Compare-PptxInvariantSnapshot.ps1') -BeforePath $normalizedEvidence[0].before -AfterPath $finalSnapshot -OutputPath $comparisonPath -TeachingBehaviorOnly -AllowAdvanceOnClickDisable:$RequireAdvanceOnClickDisabled -RequireAdvanceOnClickDisabled:$RequireAdvanceOnClickDisabled | Out-Null
+            $comparison = Read-JsonObject -Path $comparisonPath
+            $item.passed = [bool]$comparison.passed
+            $item.needsReviewCount = [int]$comparison.needsReviewCount
+            $item.comparison = $comparisonPath
+            $item.finalPptxSha256 = Get-FileSha256OrNull -Path $stageFile.finalPptx
+        } catch { $item.error = $_.Exception.Message }
+        $items.Add([pscustomobject]$item) | Out-Null
+    }
+    return [pscustomobject]@{ scope = 'TeachingBehaviorOnly'; files = @($items.ToArray()) }
 }
 # Report failure receipts use the delivery report directory. A preflight
 # failure creates no version directory and therefore cannot claim a receipt.
@@ -3284,6 +3350,8 @@ if ($BrandRefresh -or $HighlightBox) {
         # copy audited in step 5. Render every final page after the PDF export
         # so a later stage cannot introduce a clipped title or overflowing
         # conclusion box while the workflow still reports Completed.
+        $finalTeachingBehaviorGate = Invoke-FinalTeachingBehaviorGate -Manifest $manifest -OutputRoot $OutputRoot -RequireAdvanceOnClickDisabled ([bool]$script:EffectiveDisableAdvanceOnClick)
+        $manifest | Add-Member -NotePropertyName finalTeachingBehaviorGate -NotePropertyValue $finalTeachingBehaviorGate -Force
         $finalVisualAuditArtifacts = Invoke-FinalChainVisualAudit -Manifest $manifest -OutputRoot $OutputRoot
         $manifest | Add-Member -NotePropertyName finalVisualAuditArtifacts -NotePropertyValue $finalVisualAuditArtifacts.files -Force
 } else {
