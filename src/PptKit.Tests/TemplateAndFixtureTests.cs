@@ -76,4 +76,15 @@ public sealed class TemplateAndFixtureTests : IDisposable
             Assert.Equal(RuleStatus.Compliant, applyReport.PostApplyLint.Rules.Single(r => r.RuleId == id).Status);
         }
     }
+
+    [Fact]
+    public void ShippedRulesIndexDoc_MatchesGeneratedTruth_NoDriftAllowed()
+    {
+        var docPath = Path.Combine(_spec.RepoRoot, "docs", "规范规则覆盖索引.md");
+        Assert.True(File.Exists(docPath), $"Missing derived rules index: {docPath}");
+
+        var actual = File.ReadAllText(docPath).Replace("\r\n", "\n");
+        var expected = SpecLoader.GenerateRulesIndexMarkdown(_spec).Replace("\r\n", "\n");
+        Assert.Equal(expected, actual);
+    }
 }

@@ -42,6 +42,7 @@ $required = @(
     'docs\架构审查与规范落实重构.md',
     'docs\规范规则覆盖索引.md',
     'docs\MTEF公式解析可行性评估.md',
+    'docs\工程经验教训与反模式库.md',
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
     'config\physics-ppt-style.config.json',
@@ -112,7 +113,8 @@ $required = @(
     '一键规范化并导出PDF.cmd',
     '一键全链规范化并导出PDF.cmd',
     '一键规范化导出并转换可编辑公式.cmd',
-    '一键检查PPT.cmd'
+    '一键检查PPT.cmd',
+    '一键五态合规体检.cmd'
 )
 
 foreach ($rel in $required) {

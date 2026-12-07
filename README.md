@@ -12,6 +12,21 @@ A Windows toolkit for normalizing, auditing, and exporting junior-high physics P
 
 ---
 
+## 个人规范资产分层地图
+
+本项目将教师的初中物理课件个人规范沉淀为 6 类职责正交的长期资产（单源驱动、互不越权）：
+
+| 资产分层 | 仓库落点 | 唯一职责 | 维护原则 |
+|---|---|---|---|
+| **① 机读规范真源** | `config/physics-ppt-rules.json`<br>`config/physics-ppt-style.config.json`<br>`config/physics-symbols.json` | 唯一定义 17 条规则编号、样式参数、GB/T 3102 符号表与豁免边界 | 改规范只改这里；严禁零消费者假真源 |
+| **② 自动派生文档与模板** | `docs/规范规则覆盖索引.md`<br>`templates/physics-16x9.potx` | 供人类查阅的规则参数总表 & 新课件源头母版 | 由 `pptkit export-rules-doc` / `export-template` 自动生成，门禁校验防漂移 |
+| **③ 确定性 OpenXML 引擎** | `src/PptKit.Core` / `src/PptKit.Cli` | 五态合规审计（`lint`）、计划生成（`plan`）、受控改写与重开复验（`apply`） | `.NET 10 + OpenXML`，零 COM 写回，8 条高频规则已迁入 |
+| **④ 编排、渲染盒与一键入口** | `tools/Invoke-PhysicsPptWorkflow.ps1`<br>`一键*.cmd`（含 `一键五态合规体检.cmd`） | 串联全链交付、PowerPoint 只读导出 PDF/PNG、`odiff` 差分与证据打包 | COM 收敛为只读渲染与遗留品牌/OLE 阶段；`vba/` 与 PS 5.1 冻结新增 |
+| **⑤ 回归样本与测试门禁** | `src/PptKit.Tests`（10 项 xUnit）<br>`examples/fixtures/`<br>`tools/Test-ToolkitFiles.ps1` | 用真实故障反例证明检查器会拦错、改写具幂等性且不破坏不变量 | 每次修完新故障必须沉淀反例样本与单测 |
+| **⑥ AI 技能与经验台账** | `.agents/skills/physics-ppt-*/SKILL.md`<br>`docs/工程经验教训与反模式库.md`<br>`docs/产品需求与工程路线图.md` | 教 AI 走受控入口、解释五态报告、执行视觉 QA 并规避历史反模式 | Skill 引导流程不替代门禁；经验教训持续归档 |
+
+---
+
 ## 目录结构
 
 ```text
