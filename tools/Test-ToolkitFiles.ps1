@@ -45,6 +45,9 @@ $required = @(
     'docs\工程经验教训与反模式库.md',
     'manual\physics-ppt-visual-review\SKILL.md',
     'manual\physics-ppt-visual-review\references\review-result.schema.json',
+    '.agents\skills\physics-ppt-lint-and-fix\SKILL.md',
+    '.agents\skills\physics-ppt-visual-review\SKILL.md',
+    '.agents\skills\physics-ppt-workflow\SKILL.md',
     'config\physics-ppt-style.config.json',
     'config\physics-symbols.json',
     'config\physics-ppt-rules.json',
@@ -158,6 +161,12 @@ $unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'manual') -Recurs
     ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
     Where-Object { $_ -notin $required })
 $unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'assets\brand') -File |
+    ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
+    Where-Object { $_ -notin $required })
+$unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root '.agents\skills') -Recurse -File |
+    ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
+    Where-Object { $_ -notin $required })
+$unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'templates') -File |
     ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
     Where-Object { $_ -notin $required })
 if ($unregistered.Count -gt 0) {
@@ -602,6 +611,16 @@ if ($visualSkill -notmatch '(?s)^---\s*\r?\nname:\s*physics-ppt-visual-review\s*
     throw 'physics-ppt-visual-review SKILL.md frontmatter is invalid.'
 }
 if ($visualSkill -match 'TODO|PLACEHOLDER') { throw 'physics-ppt-visual-review contains unfinished scaffold text.' }
+foreach ($agentSkillName in @('physics-ppt-lint-and-fix', 'physics-ppt-visual-review', 'physics-ppt-workflow')) {
+    $agentSkillPath = Join-Path $root (".agents\skills\$agentSkillName\SKILL.md")
+    $agentSkillText = Get-Content -LiteralPath $agentSkillPath -Raw -Encoding UTF8
+    if ($agentSkillText -notmatch ("(?s)^---\s*\r?\nname:\s*" + [regex]::Escape($agentSkillName) + "\s*\r?\ndescription:\s*.+?\r?\n---")) {
+        throw ".agents/skills/$agentSkillName/SKILL.md frontmatter is invalid."
+    }
+    if ($agentSkillText -match 'TODO|PLACEHOLDER') {
+        throw ".agents/skills/$agentSkillName/SKILL.md contains unfinished scaffold text."
+    }
+}
 $visualReviewSchemaPath = Join-Path $root 'manual\physics-ppt-visual-review\references\review-result.schema.json'
 $visualReviewSchema = Get-Content -LiteralPath $visualReviewSchemaPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($visualReviewSchema.title -ne 'Physics PPT visual review result') { throw 'Visual review result schema is invalid.' }
@@ -1826,8 +1845,8 @@ foreach ($needle in @("'mapping-size-gate'", "'collision-guard'", 'Get-FormulaOm
     if ($batchWiringText -notlike "*$needle*") { throw "OLE batch wiring probe: '$needle' missing from Invoke-FormulaOleBatch.ps1." }
 }
 $workflowWiringText = Get-Content (Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1') -Raw
-foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', 'formula-omml-ink-guard.csv', 'inkGuardStatus', 'shapeId=')) {
-    if ($workflowWiringText -notlike "*$needle*") { throw "Workflow ink-guard wiring probe: '$needle' missing from Invoke-PhysicsPptWorkflow.ps1." }
+foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', 'formula-omml-ink-guard.csv', 'inkGuardStatus', 'shapeId=', 'Invoke-PptKitFinalLint', 'blockingRuleIds', 'PptKit final lint blocked on error-level rules')) {
+    if ($workflowWiringText -notlike "*$needle*") { throw "Workflow wiring probe: '$needle' missing from Invoke-PhysicsPptWorkflow.ps1." }
 }
 $whitelistApplierText = Get-Content (Join-Path $root 'tools\Apply-FormulaOmmlWhitelist.ps1') -Raw
 foreach ($needle in @('shapeId={0}', 'FormulaOmmlInserted')) {
@@ -1862,7 +1881,11 @@ if ($aiImportContent -match 'PowerPoint\.Application|Presentations\.Open|SaveAs|
 
 & (Join-Path $root 'tools\Test-PhysicsPptPolicy.ps1')
 
-# --- PptKit (.NET 10 OpenXML core) build & xUnit negative/slice regression gate ---
+# --- PptKit (.NET 10 OpenXML core) CLI build & xUnit negative/slice regression gate ---
+$pptKitCliProj = Join-Path $root 'src\PptKit.Cli\PptKit.Cli.csproj'
+if (-not (Test-Path -LiteralPath $pptKitCliProj)) { throw "Missing PptKit CLI project: $pptKitCliProj" }
+& dotnet build $pptKitCliProj -c Release --nologo --verbosity minimal
+if ($LASTEXITCODE -ne 0) { throw "PptKit CLI Release build failed (exit $LASTEXITCODE)." }
 $pptKitTestsProj = Join-Path $root 'src\PptKit.Tests\PptKit.Tests.csproj'
 if (-not (Test-Path -LiteralPath $pptKitTestsProj)) { throw "Missing PptKit tests project: $pptKitTestsProj" }
 & dotnet test $pptKitTestsProj -c Release --nologo --verbosity minimal

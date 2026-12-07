@@ -7,6 +7,8 @@ description: Read-only visual regression review for original and normalized juni
 
 Review rendered evidence only. Never edit a PPTX, invoke a normalization/fix script, or reinterpret teaching content.
 
+> Mirror note: keep this canonical schema-linked skill aligned with `.agents/skills/physics-ppt-visual-review/SKILL.md`.
+
 ## Inputs
 
 Use `ai-visual-review-request.json` when present. It maps every source page image to its normalized counterpart. If the packet is missing, use `review-manifest.json` and the corresponding original/normalized page-image directories.

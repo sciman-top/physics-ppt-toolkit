@@ -534,6 +534,40 @@ function Get-DeliveryGateAssessment {
                 }
             }
         }
+        $pptKitLint = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'pptKitFinalLint' -DefaultValue $null
+        if ($null -ne $pptKitLint) {
+            $lintStages = @((Get-ObjectPropertyValue -Object (Get-ObjectPropertyValue -Object $Manifest -PropertyName 'brandStageArtifacts' -DefaultValue $null) -PropertyName 'files' -DefaultValue @()))
+            $lintFiles = @((Get-ObjectPropertyValue -Object $pptKitLint -PropertyName 'files' -DefaultValue @()))
+            if ($lintStages.Count -gt 0 -and $lintFiles.Count -ne $lintStages.Count) {
+                $blocked.Add('PptKit final lint receipts do not cover every stage output.') | Out-Null
+            }
+            foreach ($lintFile in $lintFiles) {
+                $lintStatus = [string](Get-ObjectPropertyValue -Object $lintFile -PropertyName 'status' -DefaultValue 'Unavailable')
+                if ($lintStatus -ne 'Completed') {
+                    $blocked.Add("$($lintFile.file): PptKit final compliance lint failed ($lintStatus; $($lintFile.error))") | Out-Null
+                    continue
+                }
+                $blockingRuleIds = @((Get-ObjectPropertyValue -Object $lintFile -PropertyName 'blockingRuleIds' -DefaultValue @()))
+                if ($blockingRuleIds.Count -gt 0) {
+                    $blocked.Add("$($lintFile.file): PptKit final lint blocked on error-level rules ($($blockingRuleIds -join ', '))") | Out-Null
+                }
+                $reviewRuleIds = @((Get-ObjectPropertyValue -Object $lintFile -PropertyName 'reviewRuleIds' -DefaultValue @()))
+                if ($reviewRuleIds.Count -gt 0) {
+                    $review.Add("$($lintFile.file): PptKit final lint reported warning/review rules ($($reviewRuleIds -join ', '))") | Out-Null
+                }
+                if ([int](Get-ObjectPropertyValue -Object $lintFile -PropertyName 'indeterminateRules' -DefaultValue 0) -gt 0) {
+                    $review.Add("$($lintFile.file): PptKit final lint has $([int]$lintFile.indeterminateRules) Indeterminate rule(s) requiring manual/visual confirmation") | Out-Null
+                }
+                if ($lintStages.Count -gt 0) {
+                    $lintStage = @($lintStages | Where-Object { $_.file -eq $lintFile.file })
+                    if ($lintStage.Count -ne 1 -or
+                        [string]::IsNullOrWhiteSpace([string](Get-ObjectPropertyValue -Object $lintFile -PropertyName 'finalPptxSha256' -DefaultValue '')) -or
+                        $lintFile.finalPptxSha256 -cne (Get-FileSha256OrNull -Path $lintStage[0].finalPptx)) {
+                        $blocked.Add("$($lintFile.file): PptKit final lint receipt is not bound to delivered bytes") | Out-Null
+                    }
+                }
+            }
+        }
     }
     foreach ($failure in @((Get-ObjectPropertyValue -Object $Manifest -PropertyName 'fullChainFailures' -DefaultValue @()))) {
         $blocked.Add([string]$failure) | Out-Null
@@ -2971,7 +3005,7 @@ function Invoke-FinalTeachingBehaviorGate {
 }
 
 function Invoke-PptKitFinalLint {
-    param($Manifest, [string]$OutputRoot, [string]$RepoRoot)
+    param($Manifest, [string]$OutputRoot, [string]$RepoRoot, [bool]$AllowOleFormulaCarriers = $false)
     $items = New-Object System.Collections.Generic.List[object]
     $lintRoot = Join-Path $OutputRoot '17_规则合规审计'
     if (-not (Test-Path -LiteralPath $lintRoot)) { New-Item -ItemType Directory -Path $lintRoot -Force | Out-Null }
@@ -2986,12 +3020,15 @@ function Invoke-PptKitFinalLint {
             finalPptx = [string]$stageFile.finalPptx
             finalPptxSha256 = Get-FileSha256OrNull -Path $stageFile.finalPptx
             status = 'Unavailable'
+            passed = $false
             strictPassed = $false
             compliantRules = 0
             violatedRules = 0
             notApplicableRules = 0
             indeterminateRules = 0
             approvedExceptionRules = 0
+            blockingRuleIds = @()
+            reviewRuleIds = @()
             reportJson = ''
             error = ''
         }
@@ -3010,16 +3047,32 @@ function Invoke-PptKitFinalLint {
                 throw "PptKit lint exited ($LASTEXITCODE) without producing JSON report."
             }
             $parsed = Read-JsonObject -Path $jsonPath
+            $blockingIds = New-Object System.Collections.Generic.List[string]
+            $reviewIds = New-Object System.Collections.Generic.List[string]
+            foreach ($ruleOutcome in @($parsed.Rules)) {
+                if ([string]$ruleOutcome.Status -ne 'Violated') { continue }
+                $ruleId = [string]$ruleOutcome.RuleId
+                $hasErrorFinding = @($ruleOutcome.Findings | Where-Object { [string]$_.Severity -eq 'Error' }).Count -gt 0
+                if ($hasErrorFinding -and -not ($AllowOleFormulaCarriers -and $ruleId -eq 'FORMULA.CARRIER.NO_ACTIVE_OLE')) {
+                    $blockingIds.Add($ruleId) | Out-Null
+                } else {
+                    $reviewIds.Add($ruleId) | Out-Null
+                }
+            }
             $item.status = 'Completed'
+            $item.passed = ($blockingIds.Count -eq 0)
             $item.strictPassed = [bool]$parsed.StrictPassed
             $item.compliantRules = [int]$parsed.CompliantRules
             $item.violatedRules = [int]$parsed.ViolatedRules
             $item.notApplicableRules = [int]$parsed.NotApplicableRules
             $item.indeterminateRules = [int]$parsed.IndeterminateRules
             $item.approvedExceptionRules = [int]$parsed.ApprovedExceptionRules
+            $item.blockingRuleIds = @($blockingIds.ToArray())
+            $item.reviewRuleIds = @($reviewIds.ToArray())
             $item.reportJson = $jsonPath
         } catch {
             $item.status = 'Error'
+            $item.passed = $false
             $item.error = $_.Exception.Message
         }
         $items.Add([pscustomobject]$item) | Out-Null
@@ -3417,7 +3470,7 @@ if ($BrandRefresh -or $HighlightBox) {
         # conclusion box while the workflow still reports Completed.
         $finalTeachingBehaviorGate = Invoke-FinalTeachingBehaviorGate -Manifest $manifest -OutputRoot $OutputRoot -RequireAdvanceOnClickDisabled ([bool]$script:EffectiveDisableAdvanceOnClick)
         $manifest | Add-Member -NotePropertyName finalTeachingBehaviorGate -NotePropertyValue $finalTeachingBehaviorGate -Force
-        $pptKitFinalLint = Invoke-PptKitFinalLint -Manifest $manifest -OutputRoot $OutputRoot -RepoRoot $root
+        $pptKitFinalLint = Invoke-PptKitFinalLint -Manifest $manifest -OutputRoot $OutputRoot -RepoRoot $root -AllowOleFormulaCarriers ([bool]$AllowOleFormulaCarriers)
         $manifest | Add-Member -NotePropertyName pptKitFinalLint -NotePropertyValue $pptKitFinalLint -Force
         $finalVisualAuditArtifacts = Invoke-FinalChainVisualAudit -Manifest $manifest -OutputRoot $OutputRoot
         $manifest | Add-Member -NotePropertyName finalVisualAuditArtifacts -NotePropertyValue $finalVisualAuditArtifacts.files -Force

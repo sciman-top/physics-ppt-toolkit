@@ -40,6 +40,38 @@ public sealed class TemplateAndFixtureTests : IDisposable
         TemplateBuilder.BuildPhysicsTemplate(_spec, freshPath);
         var freshReport = _engine.Lint(freshPath);
         Assert.True(freshReport.StrictPassed);
+
+        // Drift lock: shipped template must match fresh config-derived theme fonts, slide size and layout names.
+        static (long Cx, long Cy, string? MajorLt, string? MajorEa, string? MinorLt, string? MinorEa, string[] Layouts) ExtractTemplateSignature(string path)
+        {
+            using var doc = DocumentFormat.OpenXml.Packaging.PresentationDocument.Open(path, false);
+            var pres = doc.PresentationPart!;
+            var sz = pres.Presentation!.SlideSize!;
+            var master = pres.SlideMasterParts.First();
+            var fontScheme = master.ThemePart!.Theme!.ThemeElements!.FontScheme!;
+            var layouts = master.SlideLayoutParts
+                .Select(lp => lp.SlideLayout?.CommonSlideData?.Name?.Value ?? string.Empty)
+                .OrderBy(n => n, StringComparer.Ordinal)
+                .ToArray();
+            return (
+                sz.Cx?.Value ?? 0,
+                sz.Cy?.Value ?? 0,
+                fontScheme.MajorFont?.LatinFont?.Typeface?.Value,
+                fontScheme.MajorFont?.EastAsianFont?.Typeface?.Value,
+                fontScheme.MinorFont?.LatinFont?.Typeface?.Value,
+                fontScheme.MinorFont?.EastAsianFont?.Typeface?.Value,
+                layouts);
+        }
+
+        var shippedSig = ExtractTemplateSignature(templatePath);
+        var freshSig = ExtractTemplateSignature(freshPath);
+        Assert.Equal(freshSig.Cx, shippedSig.Cx);
+        Assert.Equal(freshSig.Cy, shippedSig.Cy);
+        Assert.Equal(freshSig.MajorLt, shippedSig.MajorLt);
+        Assert.Equal(freshSig.MajorEa, shippedSig.MajorEa);
+        Assert.Equal(freshSig.MinorLt, shippedSig.MinorLt);
+        Assert.Equal(freshSig.MinorEa, shippedSig.MinorEa);
+        Assert.Equal(freshSig.Layouts, shippedSig.Layouts);
     }
 
     [Fact]

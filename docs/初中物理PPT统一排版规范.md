@@ -402,25 +402,27 @@ R = U / I   →   R = U 在上、I 在下的上下分式
 推荐：
 
 ```text
-PPT 母版 + VBA / PowerShell COM
+规范母版 (templates/physics-16x9.potx) + PptKit (.NET 10 OpenXML 核心) + PowerShell 编排与 PowerPoint 只读渲染复核
 ```
+
+> 注：`vba/` 与 Windows PowerShell 5.1 已冻结新增能力，仅作离线/兼容回退。
 
 ### 15.1 新课件
 
-- 先使用统一 PPT 母版。
-- 按页面类型选择模板。
+- 先使用由配置真源派生的统一 PPT 母版 `templates/physics-16x9.potx`。
+- 按页面类型选择版式（白底知识页 / 黑底实验视频页）。
 - 公式优先用 Office 自带公式。
 - 重点结论使用淡黄底框。
 - 视频页使用黑底模板。
 
 ### 15.2 旧课件
 
-- 先备份。
-- 用 VBA / PowerShell COM 统一字体、字号、颜色、背景、边框、表格。
+- 先备份（默认永不覆盖原文件）。
+- 优先使用 `pptkit lint / plan / apply` 对 8 条核心确定性规则做计划化 OpenXML 改写与独立重开复验，或通过 `Invoke-PhysicsPptWorkflow.ps1 -FullChain` 执行全链交付与终态五态门禁。
 - 不改内容和位置。
 - 只转换或标记低风险独立公式。
-- 输出检查报告。
-- 人工复核公式、图片、视频、动画和复杂页面。
+- 输出五态检查报告与不变量快照。
+- 经真实 PowerPoint 导出 PDF/PNG、`odiff` 差分及人工/AI 视觉复核确认公式、图片、视频、动画和复杂页面。
 
 ---
 
@@ -439,7 +441,7 @@ PPT 母版 + VBA / PowerShell COM
 - 视频页是否黑底。
 - 普通页是否白底。
 - 表格表头是否加粗。
-- 正文是否过度加粗。
+- 正文与公式是否按课室投影可读性规范正确加粗（页脚/页码/特殊页/保留表格除外）。
 - 疑似图片中文字过小页面。
 
 ---
@@ -483,4 +485,4 @@ PPT 母版 + VBA / PowerShell COM
 
 ## 18. 最终策略
 
-新课件用母版控制，旧课件用 VBA / PowerShell COM 批量规范化。自动化只处理样式，不处理教学内容和版式结构。公式只对低风险独立公式进行处理，其余生成报告并人工复核。
+新课件用统一母版（`templates/physics-16x9.potx`）从源头控制，旧课件用 `PptKit` 确定性 OpenXML 引擎与受控 PowerShell 工作流批量规范化并经 PowerPoint 实际渲染与视觉 QA 兜底。自动化只处理样式，不处理教学内容和版式结构。公式只对经审定的低风险独立公式进行处理，其余生成报告并人工复核。

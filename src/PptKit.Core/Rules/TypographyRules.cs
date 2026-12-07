@@ -79,7 +79,11 @@ public sealed class FontFamilyRule : IPptRule
                         discovered++;
                         var style = ctx.StyleResolver.Resolve(slide.SlidePart, child, p, run);
 
-                        if (CjkRegex.IsMatch(text))
+                        var hasCjk = CjkRegex.IsMatch(text);
+                        var hasLatin = LatinDigitRegex.IsMatch(text);
+                        var anyResolved = false;
+
+                        if (hasCjk)
                         {
                             if (string.IsNullOrWhiteSpace(style.EastAsianFont))
                             {
@@ -91,7 +95,7 @@ public sealed class FontFamilyRule : IPptRule
                             }
                             else
                             {
-                                inspected++;
+                                anyResolved = true;
                                 if (!allowedChinese.Contains(style.EastAsianFont))
                                 {
                                     findings.Add(new RuleFinding(
@@ -102,7 +106,8 @@ public sealed class FontFamilyRule : IPptRule
                                 }
                             }
                         }
-                        else if (LatinDigitRegex.IsMatch(text))
+
+                        if (hasLatin)
                         {
                             if (string.IsNullOrWhiteSpace(style.LatinFont))
                             {
@@ -114,7 +119,7 @@ public sealed class FontFamilyRule : IPptRule
                             }
                             else
                             {
-                                inspected++;
+                                anyResolved = true;
                                 if (!allowedLatin.Contains(style.LatinFont))
                                 {
                                     findings.Add(new RuleFinding(
@@ -125,7 +130,8 @@ public sealed class FontFamilyRule : IPptRule
                                 }
                             }
                         }
-                        else
+
+                        if (anyResolved || (!hasCjk && !hasLatin))
                         {
                             inspected++;
                         }
@@ -189,7 +195,7 @@ public sealed class FontFamilyRule : IPptRule
                                 "a:rPr/a:ea", style.EastAsianFont, targetChinese,
                                 $"Normalize EastAsian font on '{Truncate(text)}' to '{targetChinese}'."));
                         }
-                        if (!hasCjk && hasLatin && !string.IsNullOrWhiteSpace(style.LatinFont) && !allowedLatin.Contains(style.LatinFont))
+                        if (hasLatin && !string.IsNullOrWhiteSpace(style.LatinFont) && !allowedLatin.Contains(style.LatinFont))
                         {
                             changes.Add(new PlannedChange(
                                 RuleId, slide.SlideNumber, shapeId, shapeName, pIdx, rIdx,
@@ -589,6 +595,7 @@ public sealed class BoldVisibilityRule : IPptRule
                 {
                     foreach (var run in p.Elements(OpenXmlNamespaces.A + "r"))
                     {
+                        if (run.Ancestors(OpenXmlNamespaces.A14 + "m").Any()) continue;
                         var text = run.Element(OpenXmlNamespaces.A + "t")?.Value;
                         if (string.IsNullOrWhiteSpace(text)) continue;
 
@@ -634,6 +641,7 @@ public sealed class BoldVisibilityRule : IPptRule
                     for (var rIdx = 0; rIdx < runs.Count; rIdx++)
                     {
                         var run = runs[rIdx];
+                        if (run.Ancestors(OpenXmlNamespaces.A14 + "m").Any()) continue;
                         var text = run.Element(OpenXmlNamespaces.A + "t")?.Value;
                         if (string.IsNullOrWhiteSpace(text)) continue;
 
@@ -688,6 +696,8 @@ public sealed class BoldVisibilityRule : IPptRule
                     run.AddFirst(rPr);
                 }
                 rPr.SetAttributeValue("b", "1");
+                var endParaRPr = paragraphs[ch.ParagraphIndex.Value].Element(OpenXmlNamespaces.A + "endParaRPr");
+                endParaRPr?.SetAttributeValue("b", "1");
                 changed = true;
                 applied++;
             }

@@ -288,25 +288,44 @@ public sealed class DecorativeEffectsRule : IPptRule
                 idx++;
                 discovered++;
                 inspected++;
+                var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
                 var effectLst = sp.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
-                if (effectLst is null) continue;
-
-                var badEffects = effectLst.Elements()
-                    .Where(e => e.Name == OpenXmlNamespaces.A + "outerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "innerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "glow"
-                             || e.Name == OpenXmlNamespaces.A + "softEdge")
-                    .Select(e => e.Name.LocalName)
-                    .ToList();
-
-                if (badEffects.Count > 0)
+                if (effectLst is not null)
                 {
-                    var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
-                    findings.Add(new RuleFinding(
-                        RuleId, slide.SlideNumber, shapeName, shapeId,
-                        RuleStatus.Violated, FindingSeverity.Warning,
-                        "no decorative shadow/glow/softEdge", string.Join(",", badEffects),
-                        "Content text shape carries unnecessary decorative effects."));
+                    var badEffects = effectLst.Elements()
+                        .Where(IsForbiddenEffect)
+                        .Select(e => e.Name.LocalName)
+                        .ToList();
+
+                    if (badEffects.Count > 0)
+                    {
+                        findings.Add(new RuleFinding(
+                            RuleId, slide.SlideNumber, shapeName, shapeId,
+                            RuleStatus.Violated, FindingSeverity.Warning,
+                            "no decorative shadow/glow/softEdge", string.Join(",", badEffects),
+                            "Content text shape carries unnecessary decorative effects."));
+                    }
+                }
+
+                foreach (var p in sp.Descendants(OpenXmlNamespaces.A + "p"))
+                {
+                    foreach (var run in p.Elements(OpenXmlNamespaces.A + "r"))
+                    {
+                        var runEffectLst = run.Element(OpenXmlNamespaces.A + "rPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                        if (runEffectLst is null) continue;
+                        var badRunEffects = runEffectLst.Elements()
+                            .Where(IsForbiddenEffect)
+                            .Select(e => e.Name.LocalName)
+                            .ToList();
+                        if (badRunEffects.Count > 0)
+                        {
+                            findings.Add(new RuleFinding(
+                                RuleId, slide.SlideNumber, shapeName, shapeId,
+                                RuleStatus.Violated, FindingSeverity.Warning,
+                                "no decorative text shadow/glow/softEdge", string.Join(",", badRunEffects),
+                                "Content text run carries unnecessary decorative text effects."));
+                        }
+                    }
                 }
             }
         }
@@ -327,24 +346,44 @@ public sealed class DecorativeEffectsRule : IPptRule
             foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
             {
                 idx++;
+                var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
                 var effectLst = sp.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
-                if (effectLst is null) continue;
-
-                var badEffects = effectLst.Elements()
-                    .Where(e => e.Name == OpenXmlNamespaces.A + "outerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "innerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "glow"
-                             || e.Name == OpenXmlNamespaces.A + "softEdge")
-                    .Select(e => e.Name.LocalName)
-                    .ToList();
-
-                if (badEffects.Count > 0)
+                if (effectLst is not null)
                 {
-                    var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
-                    changes.Add(new PlannedChange(
-                        RuleId, slide.SlideNumber, shapeId, shapeName, null, null,
-                        "a:spPr/a:effectLst", string.Join(",", badEffects), "(removed)",
-                        "Remove unnecessary decorative shadow/glow/softEdge effects from content shape."));
+                    var badEffects = effectLst.Elements()
+                        .Where(IsForbiddenEffect)
+                        .Select(e => e.Name.LocalName)
+                        .ToList();
+
+                    if (badEffects.Count > 0)
+                    {
+                        changes.Add(new PlannedChange(
+                            RuleId, slide.SlideNumber, shapeId, shapeName, null, null,
+                            "a:spPr/a:effectLst", string.Join(",", badEffects), "(removed)",
+                            "Remove unnecessary decorative shadow/glow/softEdge effects from content shape."));
+                    }
+                }
+
+                var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                for (var pIdx = 0; pIdx < paragraphs.Count; pIdx++)
+                {
+                    var runs = paragraphs[pIdx].Elements(OpenXmlNamespaces.A + "r").ToList();
+                    for (var rIdx = 0; rIdx < runs.Count; rIdx++)
+                    {
+                        var runEffectLst = runs[rIdx].Element(OpenXmlNamespaces.A + "rPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                        if (runEffectLst is null) continue;
+                        var badRunEffects = runEffectLst.Elements()
+                            .Where(IsForbiddenEffect)
+                            .Select(e => e.Name.LocalName)
+                            .ToList();
+                        if (badRunEffects.Count > 0)
+                        {
+                            changes.Add(new PlannedChange(
+                                RuleId, slide.SlideNumber, shapeId, shapeName, pIdx, rIdx,
+                                "a:rPr/a:effectLst", string.Join(",", badRunEffects), "(removed)",
+                                "Remove unnecessary decorative text shadow/glow/softEdge effects from content run."));
+                        }
+                    }
                 }
             }
         }
@@ -372,14 +411,26 @@ public sealed class DecorativeEffectsRule : IPptRule
                 var spTree = xdoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
                 var sp = spTree?.Elements(OpenXmlNamespaces.P + "sp")
                     .FirstOrDefault(s => s.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault()?.Attribute("id")?.Value == ch.ShapeId);
-                var effectLst = sp?.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                if (sp is null) continue;
+
+                XElement? effectLst;
+                if (ch.Property == "a:rPr/a:effectLst" && ch.ParagraphIndex is not null && ch.RunIndex is not null)
+                {
+                    var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                    if (ch.ParagraphIndex >= paragraphs.Count) continue;
+                    var runs = paragraphs[ch.ParagraphIndex.Value].Elements(OpenXmlNamespaces.A + "r").ToList();
+                    if (ch.RunIndex >= runs.Count) continue;
+                    effectLst = runs[ch.RunIndex.Value].Element(OpenXmlNamespaces.A + "rPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                }
+                else
+                {
+                    effectLst = sp.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                }
+
                 if (effectLst is null) continue;
 
                 var toRemove = effectLst.Elements()
-                    .Where(e => e.Name == OpenXmlNamespaces.A + "outerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "innerShdw"
-                             || e.Name == OpenXmlNamespaces.A + "glow"
-                             || e.Name == OpenXmlNamespaces.A + "softEdge")
+                    .Where(IsForbiddenEffect)
                     .ToList();
                 if (toRemove.Count == 0) continue;
 
@@ -398,6 +449,12 @@ public sealed class DecorativeEffectsRule : IPptRule
 
         return applied;
     }
+
+    private static bool IsForbiddenEffect(XElement e) =>
+        e.Name == OpenXmlNamespaces.A + "outerShdw"
+        || e.Name == OpenXmlNamespaces.A + "innerShdw"
+        || e.Name == OpenXmlNamespaces.A + "glow"
+        || e.Name == OpenXmlNamespaces.A + "softEdge";
 }
 
 public sealed class LayoutBoundsRule : IPptRule
@@ -560,7 +617,38 @@ public sealed class BrandDividerAndSpecialRule : IPptRule
         {
             if (slide.Role != SlideRole.Divider)
             {
-                if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role))
+                if (slide.Role == SlideRole.Content)
+                {
+                    var contentTree = slide.Document.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+                    if (contentTree is not null)
+                    {
+                        var picIdx = 0;
+                        foreach (var pic in contentTree.Elements(OpenXmlNamespaces.P + "pic"))
+                        {
+                            picIdx++;
+                            var cNvPr = pic.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault();
+                            var picName = cNvPr?.Attribute("name")?.Value ?? string.Empty;
+                            var picDescr = cNvPr?.Attribute("descr")?.Value ?? string.Empty;
+                            var isLegacyCornerBadge = picName.Contains("BrandIcon", StringComparison.OrdinalIgnoreCase)
+                                                   || picName.Contains("sciman-icon", StringComparison.OrdinalIgnoreCase)
+                                                   || picName.Contains("BrandWatermark", StringComparison.OrdinalIgnoreCase)
+                                                   || picDescr.Contains("sciman-icon", StringComparison.OrdinalIgnoreCase);
+                            if (isLegacyCornerBadge)
+                            {
+                                discovered++;
+                                inspected++;
+                                var (pid, pname) = SlideRoleClassifier.GetShapeIdentity(pic, picIdx);
+                                findings.Add(new RuleFinding(
+                                    RuleId, slide.SlideNumber, pname, pid,
+                                    RuleStatus.Violated, FindingSeverity.Warning,
+                                    "no legacy brand corner badge on content slides", pname,
+                                    $"Content slide retains legacy brand corner badge '{pname}'."));
+                            }
+                        }
+                    }
+                    skipped++;
+                }
+                else if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role))
                 {
                     discovered++;
                     inspected++;

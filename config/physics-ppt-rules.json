@@ -225,8 +225,8 @@
       "riskLevel": "R1",
       "automationLevel": "AutoFix",
       "enabled": true,
-      "scope": "ContentSlideBodyAndFormulaRuns",
-      "targetState": "普通内容页正文与公式 run 有效字重 b=1；页脚/页码/特殊页/保留表格/组合对象严格豁免不强改",
+      "scope": "ContentSlideBodyRuns",
+      "targetState": "普通内容页正文 run 有效字重 b=1（同步维护段尾 a:endParaRPr/@b）；OMML 公式内部加粗由公式管线专项保障，页脚/页码/特殊页/保留表格/组合对象严格豁免不强改",
       "allowedProperties": [
         "a:rPr/@b",
         "a:endParaRPr/@b"
@@ -279,9 +279,10 @@
       "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "ContentSlideTextShapes",
-      "targetState": "普通内容页文本框不含 a:effectLst 中的外阴影/发光/柔边装饰",
+      "targetState": "普通内容页文本框与文字 run 均不含 a:effectLst 中的外阴影/内阴影/发光/柔边装饰",
       "allowedProperties": [
-        "a:effectLst"
+        "a:spPr/a:effectLst",
+        "a:rPr/a:effectLst"
       ],
       "exemptions": [
         "特殊页、图片与品牌图标"

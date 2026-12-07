@@ -22,7 +22,7 @@ A Windows toolkit for normalizing, auditing, and exporting junior-high physics P
 | **② 自动派生文档与模板** | `docs/规范规则覆盖索引.md`<br>`templates/physics-16x9.potx` | 供人类查阅的规则参数总表 & 新课件源头母版 | 由 `pptkit export-rules-doc` / `export-template` 自动生成，门禁校验防漂移 |
 | **③ 确定性 OpenXML 引擎** | `src/PptKit.Core` / `src/PptKit.Cli` | 五态合规审计（`lint`）、计划生成（`plan`）、受控改写与重开复验（`apply`） | `.NET 10 + OpenXML`，零 COM 写回，8 条高频规则已迁入 |
 | **④ 编排、渲染盒与一键入口** | `tools/Invoke-PhysicsPptWorkflow.ps1`<br>`一键*.cmd`（含 `一键五态合规体检.cmd`） | 串联全链交付、PowerPoint 只读导出 PDF/PNG、`odiff` 差分与证据打包 | COM 收敛为只读渲染与遗留品牌/OLE 阶段；`vba/` 与 PS 5.1 冻结新增 |
-| **⑤ 回归样本与测试门禁** | `src/PptKit.Tests`（10 项 xUnit）<br>`examples/fixtures/`<br>`tools/Test-ToolkitFiles.ps1` | 用真实故障反例证明检查器会拦错、改写具幂等性且不破坏不变量 | 每次修完新故障必须沉淀反例样本与单测 |
+| **⑤ 回归样本与测试门禁** | `src/PptKit.Tests`（xUnit 反例与防漂移套件）<br>`examples/fixtures/`<br>`tools/Test-ToolkitFiles.ps1` | 用真实故障反例证明检查器会拦错、改写具幂等性且不破坏不变量 | 每次修完新故障必须沉淀反例样本与单测 |
 | **⑥ AI 技能与经验台账** | `.agents/skills/physics-ppt-*/SKILL.md`<br>`docs/工程经验教训与反模式库.md`<br>`docs/产品需求与工程路线图.md` | 教 AI 走受控入口、解释五态报告、执行视觉 QA 并规避历史反模式 | Skill 引导流程不替代门禁；经验教训持续归档 |
 
 ---
@@ -32,15 +32,18 @@ A Windows toolkit for normalizing, auditing, and exporting junior-high physics P
 ```text
 physics-ppt-toolkit/
 ├─ README.md / AGENTS.md / CLAUDE.md
-├─ docs/                                  9 篇规范与 SOP
+├─ docs/                                  规范、架构、SOP 与经验反模式库
 │  ├─ 产品需求与工程路线图.md            产品边界单一事实源
+│  ├─ 规范规则覆盖索引.md                自动派生规则总表（由 pptkit export-rules-doc 生成）
+│  ├─ 工程经验教训与反模式库.md          历史踩坑与复发防线台账
+│  ├─ 架构审查与规范落实重构.md          统一架构演进记录
 │  ├─ 初中物理PPT统一排版规范.md
 │  ├─ 使用方法.md
 │  ├─ 自动化边界与风险控制.md
 │  ├─ 编码与兼容性规范.md
 │  ├─ PPT母版制作说明.md
 │  ├─ GitHub远端迁移说明.md
-│  └─ 公式两篇（处理说明 / GoldSet编制SOP）
+│  └─ 公式三篇（处理说明 / GoldSet编制SOP / MTEF公式解析可行性评估）
 ├─ config/
 │  ├─ physics-ppt-style.config.json       样式运行配置（含公式白名单与安全开关）
 │  ├─ physics-symbols.json                GB/T 3102 物理量与单位正斜体真源
@@ -48,7 +51,7 @@ physics-ppt-toolkit/
 ├─ src/                                   .NET 10 + OpenXML 统一核心（PptKit.Core / PptKit.Cli / PptKit.Tests）
 ├─ templates/
 │  └─ physics-16x9.potx                   从唯一真源派生的课堂规范源头母版
-├─ .agents/skills/                        标准化 AI 协同 Skill（physics-ppt-lint-and-fix）
+├─ .agents/skills/                        3 枚标准化 AI 协同 Skill（workflow / lint-and-fix / visual-review）
 ├─ tools/                                 PowerShell 工具链
 │  ├─ Invoke-PhysicsPptWorkflow.ps1       工作流编排入口
 │  ├─ Normalize-PhysicsPpt.ps1            核心规范化实现
@@ -66,7 +69,7 @@ physics-ppt-toolkit/
 ├─ manual/                                宿主 AI 只读视觉复核 skill
 ├─ assets/                                品牌图资产（brand/ 背景、图标、水印）
 ├─ PPTX/                                  真实样本资产
-└─ 一键*.cmd                              四个一键入口
+└─ 一键*.cmd                              五个一键入口（含零 COM 五态合规体检）
 ```
 
 ---
@@ -74,12 +77,13 @@ physics-ppt-toolkit/
 ## 推荐工作流
 
 ```text
-1. 把 PPTX 文件放进一个文件夹。
-2. 双击 `一键规范化并导出PDF.cmd`，或把 PPTX/文件夹拖到该文件上（文件名保留兼容）。
-3. 需要品牌刷新和强调框完整样式链时，双击 `一键全链规范化并导出PDF.cmd`。
+0. 新建课件：直接基于源头规范母版 `templates/physics-16x9.potx` 创建。
+1. 快速零 COM 体检：把单个 `.pptx`/`.potx` 拖到 `一键五态合规体检.cmd` 上查看五态合规结果。
+2. 批量规范化旧课件：把 PPTX 文件放进一个文件夹，双击 `一键规范化并导出PDF.cmd` 或拖入该文件。
+3. 需要品牌刷新和强调框完整样式链时，双击 `一键全链规范化并导出PDF.cmd`（终态自动跑 PptKit 五态门禁）。
 4. 脚本自动检查、处理 PPTX、导出 PDF，并生成简短报告；默认不导出页面图片。
 5. 处理完成后直接打开生成的 PPTX 复核。
-6. 如报告提示异常页，在生成的完整 PPTX 中定位查看并人工修正。
+6. 如报告提示异常页或 Indeterminate 人工复核项，在生成的完整 PPTX 中定位查看并人工修正。
 ```
 
 ---

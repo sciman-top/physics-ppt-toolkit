@@ -210,4 +210,110 @@ public sealed class LintRuleTests : IDisposable
         Assert.Equal(RuleStatus.Violated, outcome.Status);
         Assert.Equal(1, outcome.ViolationCount);
     }
+
+    [Fact]
+    public void MixedCjkLatinRun_NonStandardLatinFont_IsDetectedAndFixed()
+    {
+        var pptx = TestDeckBuilder.CreateMinimalDeck(_tempDir, "mixed-run.pptx", (_, slidePart) =>
+        {
+            slidePart.Slide.CommonSlideData!.ShapeTree!.Append(
+                TestDeckBuilder.CreateTextBox(2, "MixedRun", "质量为 5 kg",
+                    latinFont: "Times New Roman", eaFont: "微软雅黑", sizeCentiPt: 3200, bold: true));
+            slidePart.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        var before = _engine.Lint(pptx, new HashSet<string> { "TEXT.FONT.FAMILY" });
+        Assert.Equal(RuleStatus.Violated, Assert.Single(before.Rules).Status);
+
+        var fixedPath = Path.Combine(_tempDir, "mixed-run-fixed.pptx");
+        var apply = _engine.ApplyAndVerify(pptx, fixedPath, new HashSet<string> { "TEXT.FONT.FAMILY" });
+        Assert.True(apply.VerificationPassed);
+        Assert.Equal(1, apply.AppliedChangeCount);
+        Assert.Equal(0, _engine.Plan(fixedPath, new HashSet<string> { "TEXT.FONT.FAMILY" }).TotalChanges);
+    }
+
+    [Fact]
+    public void RunLevelTextShadow_AndLegacyContentCornerBadge_AreDetected_AndManualBottomFooterIsExempt()
+    {
+        var pptx = TestDeckBuilder.CreateMinimalDeck(_tempDir, "edge-audit.pptx", (_, slidePart) =>
+        {
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var spTree = xdoc.Descendants(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "spTree").First();
+
+            // 1. Text box with run-level outerShdw (a:rPr/a:effectLst)
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="20" name="RunShadowBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="500000" y="500000"/><a:ext cx="4000000" cy="800000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                  <p:txBody>
+                    <a:bodyPr/><a:lstStyle/>
+                    <a:p>
+                      <a:r>
+                        <a:rPr lang="zh-CN" sz="3200" b="1">
+                          <a:effectLst><a:outerShdw blurRad="38100" dist="38100" dir="2700000"/></a:effectLst>
+                          <a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/>
+                        </a:rPr>
+                        <a:t>带文字阴影正文</a:t>
+                      </a:r>
+                    </a:p>
+                  </p:txBody>
+                </p:sp>
+                """));
+
+            // 2. Manual non-placeholder bottom page-number footer (y=6300000 > 88% of 6858000, 18pt unbolded)
+            spTree.Add(XElement.Parse("""
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:nvSpPr><p:cNvPr id="21" name="ManualFooter"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                  <p:spPr><a:xfrm><a:off x="5000000" y="6300000"/><a:ext cx="1200000" cy="300000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                  <p:txBody>
+                    <a:bodyPr/><a:lstStyle/>
+                    <a:p>
+                      <a:r>
+                        <a:rPr lang="zh-CN" sz="1800" b="0"><a:latin typeface="Arial"/><a:ea typeface="微软雅黑"/></a:rPr>
+                        <a:t>第 1 页</a:t>
+                      </a:r>
+                    </a:p>
+                  </p:txBody>
+                </p:sp>
+                """));
+
+            // 3. Legacy brand corner badge picture on a content slide
+            spTree.Add(XElement.Parse("""
+                <p:pic xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                       xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                  <p:nvPicPr>
+                    <p:cNvPr id="22" name="BrandIconTopRight" descr="sciman-icon.png"/>
+                    <p:cNvPicPr/><p:nvPr/>
+                  </p:nvPicPr>
+                  <p:blipFill><a:blip/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+                  <p:spPr><a:xfrm><a:off x="11000000" y="100000"/><a:ext cx="600000" cy="600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                </p:pic>
+                """));
+
+            xdoc.Root!.Add(new XElement(PptKit.Core.OpenXml.OpenXmlNamespaces.P + "transition", new XAttribute("advClick", "0")));
+            slidePart.Slide = new Slide(xdoc.ToString(SaveOptions.DisableFormatting));
+        });
+
+        var report = _engine.Lint(pptx, new HashSet<string>
+        {
+            "STYLE.DECORATIVE.EFFECTS",
+            "SLIDE.BRAND.DIVIDER_AND_SPECIAL",
+            "TEXT.BOLD.VISIBILITY",
+            "TEXT.FONT.SIZE_MIN"
+        });
+
+        Assert.Equal(RuleStatus.Violated, report.Rules.Single(r => r.RuleId == "STYLE.DECORATIVE.EFFECTS").Status);
+        Assert.Equal(RuleStatus.Violated, report.Rules.Single(r => r.RuleId == "SLIDE.BRAND.DIVIDER_AND_SPECIAL").Status);
+        // Manual bottom footer must be exempted from bold enforcement and minimum-size warning
+        Assert.Equal(RuleStatus.Compliant, report.Rules.Single(r => r.RuleId == "TEXT.BOLD.VISIBILITY").Status);
+        Assert.Equal(RuleStatus.Compliant, report.Rules.Single(r => r.RuleId == "TEXT.FONT.SIZE_MIN").Status);
+
+        var fixedPath = Path.Combine(_tempDir, "edge-fixed.pptx");
+        var apply = _engine.ApplyAndVerify(pptx, fixedPath, new HashSet<string> { "STYLE.DECORATIVE.EFFECTS" });
+        Assert.True(apply.VerificationPassed);
+        Assert.Equal(RuleStatus.Compliant, apply.PostApplyLint.Rules.Single(r => r.RuleId == "STYLE.DECORATIVE.EFFECTS").Status);
+    }
 }
