@@ -31,6 +31,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+Write-Warning 'Set-PptxTextBold.ps1 is deprecated: it writes b="1" across all slide runs without footer/special-slide/table/group exemptions. Prefer: dotnet run --project src/PptKit.Cli -c Release -- apply --rules TEXT.BOLD.VISIBILITY --input <src> --output <dst>'
+
 . (Join-Path $PSScriptRoot 'PhysicsPpt.Common.ps1')
 
 $script:NsA = 'http://schemas.openxmlformats.org/drawingml/2006/main'

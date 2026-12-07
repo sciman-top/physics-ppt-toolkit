@@ -313,6 +313,91 @@ public sealed class DecorativeEffectsRule : IPptRule
 
         return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, skipped, 0), findings);
     }
+
+    public IReadOnlyList<PlannedChange> PlanFixes(AuditContext ctx, RuleDefinition def)
+    {
+        var changes = new List<PlannedChange>();
+        foreach (var slide in ctx.Slides)
+        {
+            if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role)) continue;
+            var spTree = slide.Document.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+            if (spTree is null) continue;
+
+            var idx = 0;
+            foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
+            {
+                idx++;
+                var effectLst = sp.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                if (effectLst is null) continue;
+
+                var badEffects = effectLst.Elements()
+                    .Where(e => e.Name == OpenXmlNamespaces.A + "outerShdw"
+                             || e.Name == OpenXmlNamespaces.A + "innerShdw"
+                             || e.Name == OpenXmlNamespaces.A + "glow"
+                             || e.Name == OpenXmlNamespaces.A + "softEdge")
+                    .Select(e => e.Name.LocalName)
+                    .ToList();
+
+                if (badEffects.Count > 0)
+                {
+                    var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
+                    changes.Add(new PlannedChange(
+                        RuleId, slide.SlideNumber, shapeId, shapeName, null, null,
+                        "a:spPr/a:effectLst", string.Join(",", badEffects), "(removed)",
+                        "Remove unnecessary decorative shadow/glow/softEdge effects from content shape."));
+                }
+            }
+        }
+        return changes;
+    }
+
+    public int ApplyFixes(PresentationDocument doc, IReadOnlyList<PlannedChange> plannedForRule, PhysicsPptSpecBundle spec)
+    {
+        if (plannedForRule.Count == 0) return 0;
+        var bySlide = plannedForRule.GroupBy(c => c.SlideNumber).ToDictionary(g => g.Key, g => g.ToList());
+        var slideParts = SlideRoleClassifier.GetSlidePartsInPresentationOrder(doc.PresentationPart);
+        var applied = 0;
+
+        for (var i = 0; i < slideParts.Count; i++)
+        {
+            var slideNo = i + 1;
+            if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
+
+            var slidePart = slideParts[i];
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var changed = false;
+
+            foreach (var ch in slideChanges)
+            {
+                var spTree = xdoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+                var sp = spTree?.Elements(OpenXmlNamespaces.P + "sp")
+                    .FirstOrDefault(s => s.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault()?.Attribute("id")?.Value == ch.ShapeId);
+                var effectLst = sp?.Element(OpenXmlNamespaces.P + "spPr")?.Element(OpenXmlNamespaces.A + "effectLst");
+                if (effectLst is null) continue;
+
+                var toRemove = effectLst.Elements()
+                    .Where(e => e.Name == OpenXmlNamespaces.A + "outerShdw"
+                             || e.Name == OpenXmlNamespaces.A + "innerShdw"
+                             || e.Name == OpenXmlNamespaces.A + "glow"
+                             || e.Name == OpenXmlNamespaces.A + "softEdge")
+                    .ToList();
+                if (toRemove.Count == 0) continue;
+
+                foreach (var el in toRemove) el.Remove();
+                if (!effectLst.HasElements) effectLst.Remove();
+                changed = true;
+                applied++;
+            }
+
+            if (changed)
+            {
+                slidePart.Slide = new DocumentFormat.OpenXml.Presentation.Slide(xdoc.ToString(SaveOptions.DisableFormatting));
+                slidePart.Slide.Save();
+            }
+        }
+
+        return applied;
+    }
 }
 
 public sealed class LayoutBoundsRule : IPptRule

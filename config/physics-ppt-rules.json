@@ -152,7 +152,7 @@
       "name": "字体族统一规范（微软雅黑 / Arial / Cambria Math）",
       "domain": "Typography",
       "riskLevel": "R1",
-      "automationLevel": "LintOnly",
+      "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "ContentSlideTextRuns",
       "targetState": "中文使用微软雅黑，英文/数字使用 Arial（或继承微软雅黑），公式使用 Cambria Math + 宋体中文角标",
@@ -171,7 +171,7 @@
         "styleConfig:fonts.mathEastAsian"
       ],
       "lintImplementation": "PptKit",
-      "fixImplementation": "LegacyPowerShell",
+      "fixImplementation": "PptKit",
       "verificationMethod": "解析 Run -> Paragraph -> Layout -> Master -> Theme 有效字体族后比对白名单"
     },
     {
@@ -179,7 +179,7 @@
       "name": "正文字号封顶 36 pt",
       "domain": "Typography",
       "riskLevel": "R1",
-      "automationLevel": "LintOnly",
+      "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "ContentSlideBodyRuns",
       "targetState": "普通正文有效字号 <= 36 pt；标题占位符、分隔页及 >=56 pt 展示大字不封顶",
@@ -194,7 +194,7 @@
         "styleConfig:fontSizes.displayTitleMin"
       ],
       "lintImplementation": "PptKit",
-      "fixImplementation": "LegacyPowerShell",
+      "fixImplementation": "PptKit",
       "verificationMethod": "解析有效继承字号，校验正文 run 是否超过 bodyMax"
     },
     {
@@ -276,7 +276,7 @@
       "name": "清理非必要装饰效果（阴影/发光/柔边）",
       "domain": "Decoration",
       "riskLevel": "R1",
-      "automationLevel": "LintOnly",
+      "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "ContentSlideTextShapes",
       "targetState": "普通内容页文本框不含 a:effectLst 中的外阴影/发光/柔边装饰",
@@ -290,7 +290,7 @@
         "styleConfig:styleRules[STYLE.DECORATIVE.EFFECTS]"
       ],
       "lintImplementation": "PptKit",
-      "fixImplementation": "LegacyPowerShell",
+      "fixImplementation": "PptKit",
       "verificationMethod": "扫描内容页文本框 a:spPr/a:effectLst 装饰节点"
     },
     {

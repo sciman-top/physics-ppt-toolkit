@@ -137,6 +137,177 @@ public sealed class FontFamilyRule : IPptRule
         return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, skipped, 0), findings);
     }
 
+    public IReadOnlyList<PlannedChange> PlanFixes(AuditContext ctx, RuleDefinition def)
+    {
+        var changes = new List<PlannedChange>();
+        var targetChinese = ctx.Spec.Style.Fonts.Chinese;
+        var targetLatin = ctx.Spec.Style.Fonts.Latin;
+        var allowedChinese = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            targetChinese,
+            ctx.Spec.Style.Fonts.CompactChinese
+        };
+        var allowedLatin = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            targetLatin,
+            targetChinese,
+            ctx.Spec.Style.Fonts.CompactChinese,
+            ctx.Spec.Style.Fonts.Math
+        };
+
+        foreach (var slide in ctx.Slides)
+        {
+            if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role)) continue;
+            var spTree = slide.Document.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+            if (spTree is null) continue;
+
+            var idx = 0;
+            foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
+            {
+                idx++;
+                if (SlideRoleClassifier.IsFooterOrMetadataPlaceholder(sp)) continue;
+                var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
+                var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                for (var pIdx = 0; pIdx < paragraphs.Count; pIdx++)
+                {
+                    var runs = paragraphs[pIdx].Elements(OpenXmlNamespaces.A + "r").ToList();
+                    for (var rIdx = 0; rIdx < runs.Count; rIdx++)
+                    {
+                        var run = runs[rIdx];
+                        if (run.Ancestors(OpenXmlNamespaces.A14 + "m").Any()) continue;
+                        var text = run.Element(OpenXmlNamespaces.A + "t")?.Value;
+                        if (string.IsNullOrWhiteSpace(text)) continue;
+
+                        var style = ctx.StyleResolver.Resolve(slide.SlidePart, sp, paragraphs[pIdx], run);
+                        var hasCjk = CjkRegex.IsMatch(text);
+                        var hasLatin = LatinDigitRegex.IsMatch(text);
+
+                        if (hasCjk && !string.IsNullOrWhiteSpace(style.EastAsianFont) && !allowedChinese.Contains(style.EastAsianFont))
+                        {
+                            changes.Add(new PlannedChange(
+                                RuleId, slide.SlideNumber, shapeId, shapeName, pIdx, rIdx,
+                                "a:rPr/a:ea", style.EastAsianFont, targetChinese,
+                                $"Normalize EastAsian font on '{Truncate(text)}' to '{targetChinese}'."));
+                        }
+                        if (!hasCjk && hasLatin && !string.IsNullOrWhiteSpace(style.LatinFont) && !allowedLatin.Contains(style.LatinFont))
+                        {
+                            changes.Add(new PlannedChange(
+                                RuleId, slide.SlideNumber, shapeId, shapeName, pIdx, rIdx,
+                                "a:rPr/a:latin", style.LatinFont, targetLatin,
+                                $"Normalize Latin/numeric font on '{Truncate(text)}' to '{targetLatin}'."));
+                        }
+                    }
+                }
+            }
+        }
+        return changes;
+    }
+
+    public int ApplyFixes(PresentationDocument doc, IReadOnlyList<PlannedChange> plannedForRule, PhysicsPptSpecBundle spec)
+    {
+        if (plannedForRule.Count == 0) return 0;
+        var bySlide = plannedForRule.GroupBy(c => c.SlideNumber).ToDictionary(g => g.Key, g => g.ToList());
+        var slideParts = SlideRoleClassifier.GetSlidePartsInPresentationOrder(doc.PresentationPart);
+        var applied = 0;
+
+        for (var i = 0; i < slideParts.Count; i++)
+        {
+            var slideNo = i + 1;
+            if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
+
+            var slidePart = slideParts[i];
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var changed = false;
+
+            foreach (var ch in slideChanges)
+            {
+                var spTree = xdoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+                var sp = spTree?.Elements(OpenXmlNamespaces.P + "sp")
+                    .FirstOrDefault(s => s.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault()?.Attribute("id")?.Value == ch.ShapeId);
+                if (sp is null || ch.ParagraphIndex is null || ch.RunIndex is null) continue;
+
+                var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                if (ch.ParagraphIndex >= paragraphs.Count) continue;
+                var runs = paragraphs[ch.ParagraphIndex.Value].Elements(OpenXmlNamespaces.A + "r").ToList();
+                if (ch.RunIndex >= runs.Count) continue;
+
+                var run = runs[ch.RunIndex.Value];
+                var rPr = run.Element(OpenXmlNamespaces.A + "rPr");
+                if (rPr is null)
+                {
+                    rPr = new XElement(OpenXmlNamespaces.A + "rPr");
+                    run.AddFirst(rPr);
+                }
+
+                if (ch.Property == "a:rPr/a:ea")
+                {
+                    SetRPrFontElement(rPr, OpenXmlNamespaces.A + "ea", ch.After);
+                    changed = true;
+                    applied++;
+                }
+                else if (ch.Property == "a:rPr/a:latin")
+                {
+                    SetRPrFontElement(rPr, OpenXmlNamespaces.A + "latin", ch.After);
+                    changed = true;
+                    applied++;
+                }
+            }
+
+            if (changed)
+            {
+                slidePart.Slide = new DocumentFormat.OpenXml.Presentation.Slide(xdoc.ToString(SaveOptions.DisableFormatting));
+                slidePart.Slide.Save();
+            }
+        }
+
+        return applied;
+    }
+
+    private static void SetRPrFontElement(XElement rPr, XName elementName, string typeface)
+    {
+        var existing = rPr.Element(elementName);
+        if (existing is not null)
+        {
+            existing.SetAttributeValue("typeface", typeface);
+            return;
+        }
+
+        // DrawingML CT_TextCharacterProperties child order:
+        // ln -> fill -> effect -> highlight -> uLnTx -> uLn -> uFillTx -> uFill -> latin -> ea -> cs -> sym -> hlinkClick -> hlinkMouseOver -> rtl -> extLst
+        var newEl = new XElement(elementName, new XAttribute("typeface", typeface));
+        if (elementName == OpenXmlNamespaces.A + "latin")
+        {
+            var anchor = rPr.Element(OpenXmlNamespaces.A + "ea")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "cs")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "sym")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "hlinkClick")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "hlinkMouseOver")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "rtl")
+                      ?? rPr.Element(OpenXmlNamespaces.A + "extLst");
+            if (anchor is not null) anchor.AddBeforeSelf(newEl);
+            else rPr.Add(newEl);
+        }
+        else // a:ea
+        {
+            var latin = rPr.Element(OpenXmlNamespaces.A + "latin");
+            if (latin is not null)
+            {
+                latin.AddAfterSelf(newEl);
+            }
+            else
+            {
+                var anchor = rPr.Element(OpenXmlNamespaces.A + "cs")
+                          ?? rPr.Element(OpenXmlNamespaces.A + "sym")
+                          ?? rPr.Element(OpenXmlNamespaces.A + "hlinkClick")
+                          ?? rPr.Element(OpenXmlNamespaces.A + "hlinkMouseOver")
+                          ?? rPr.Element(OpenXmlNamespaces.A + "rtl")
+                          ?? rPr.Element(OpenXmlNamespaces.A + "extLst");
+                if (anchor is not null) anchor.AddBeforeSelf(newEl);
+                else rPr.Add(newEl);
+            }
+        }
+    }
+
     private static string Truncate(string s)
     {
         var t = s.Trim();
@@ -209,6 +380,103 @@ public sealed class FontSizeCapRule : IPptRule
         }
 
         return RuleOutcomeHelper.Build(def, new CoverageStats(discovered, inspected, skipped, 0), findings);
+    }
+
+    public IReadOnlyList<PlannedChange> PlanFixes(AuditContext ctx, RuleDefinition def)
+    {
+        var changes = new List<PlannedChange>();
+        var bodyMax = ctx.Spec.Style.FontSizes.BodyMax;
+        var displayMin = ctx.Spec.Style.FontSizes.DisplayTitleMin;
+        var targetCentiPt = (int)Math.Round(bodyMax * 100.0);
+
+        foreach (var slide in ctx.Slides)
+        {
+            if (SlideRoleClassifier.IsSpecialExemptSlide(slide.Role)) continue;
+            var spTree = slide.Document.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+            if (spTree is null) continue;
+
+            var idx = 0;
+            foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
+            {
+                idx++;
+                if (SlideRoleClassifier.IsTitlePlaceholder(sp) || SlideRoleClassifier.IsFooterOrMetadataPlaceholder(sp)) continue;
+                var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
+                var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                for (var pIdx = 0; pIdx < paragraphs.Count; pIdx++)
+                {
+                    var runs = paragraphs[pIdx].Elements(OpenXmlNamespaces.A + "r").ToList();
+                    for (var rIdx = 0; rIdx < runs.Count; rIdx++)
+                    {
+                        var run = runs[rIdx];
+                        if (run.Ancestors(OpenXmlNamespaces.A14 + "m").Any()) continue;
+                        var text = run.Element(OpenXmlNamespaces.A + "t")?.Value;
+                        if (string.IsNullOrWhiteSpace(text)) continue;
+
+                        var style = ctx.StyleResolver.Resolve(slide.SlidePart, sp, paragraphs[pIdx], run);
+                        if (style.FontSizePt is null) continue;
+                        var sz = style.FontSizePt.Value;
+                        if (sz > bodyMax + 0.05 && sz < displayMin - 0.05)
+                        {
+                            changes.Add(new PlannedChange(
+                                RuleId, slide.SlideNumber, shapeId, shapeName, pIdx, rIdx,
+                                "a:rPr/@sz", ((int)Math.Round(sz * 100.0)).ToString(), targetCentiPt.ToString(),
+                                $"Cap body font size from {sz:F1} pt to {bodyMax:F1} pt (preserving >= {displayMin:F0} pt display titles)."));
+                        }
+                    }
+                }
+            }
+        }
+        return changes;
+    }
+
+    public int ApplyFixes(PresentationDocument doc, IReadOnlyList<PlannedChange> plannedForRule, PhysicsPptSpecBundle spec)
+    {
+        if (plannedForRule.Count == 0) return 0;
+        var bySlide = plannedForRule.GroupBy(c => c.SlideNumber).ToDictionary(g => g.Key, g => g.ToList());
+        var slideParts = SlideRoleClassifier.GetSlidePartsInPresentationOrder(doc.PresentationPart);
+        var applied = 0;
+
+        for (var i = 0; i < slideParts.Count; i++)
+        {
+            var slideNo = i + 1;
+            if (!bySlide.TryGetValue(slideNo, out var slideChanges)) continue;
+
+            var slidePart = slideParts[i];
+            var xdoc = XDocument.Parse(slidePart.Slide.OuterXml);
+            var changed = false;
+
+            foreach (var ch in slideChanges)
+            {
+                var spTree = xdoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
+                var sp = spTree?.Elements(OpenXmlNamespaces.P + "sp")
+                    .FirstOrDefault(s => s.Descendants(OpenXmlNamespaces.P + "cNvPr").FirstOrDefault()?.Attribute("id")?.Value == ch.ShapeId);
+                if (sp is null || ch.ParagraphIndex is null || ch.RunIndex is null) continue;
+
+                var paragraphs = sp.Descendants(OpenXmlNamespaces.A + "p").ToList();
+                if (ch.ParagraphIndex >= paragraphs.Count) continue;
+                var runs = paragraphs[ch.ParagraphIndex.Value].Elements(OpenXmlNamespaces.A + "r").ToList();
+                if (ch.RunIndex >= runs.Count) continue;
+
+                var run = runs[ch.RunIndex.Value];
+                var rPr = run.Element(OpenXmlNamespaces.A + "rPr");
+                if (rPr is null)
+                {
+                    rPr = new XElement(OpenXmlNamespaces.A + "rPr");
+                    run.AddFirst(rPr);
+                }
+                rPr.SetAttributeValue("sz", ch.After);
+                changed = true;
+                applied++;
+            }
+
+            if (changed)
+            {
+                slidePart.Slide = new DocumentFormat.OpenXml.Presentation.Slide(xdoc.ToString(SaveOptions.DisableFormatting));
+                slidePart.Slide.Save();
+            }
+        }
+
+        return applied;
     }
 }
 

@@ -1385,6 +1385,14 @@ function Write-Summary {
         $finalBehaviorPassed = @($finalBehaviorFiles | Where-Object { $_.passed }).Count
         $lines.Add("- 最终副本教学行为检查通过/总数：$finalBehaviorPassed / $($finalBehaviorFiles.Count)（页序、隐藏、动画与换片；不代表版式验收）")
     }
+    $pptKitLintEvidence = Get-ObjectPropertyValue -Object $Manifest -PropertyName 'pptKitFinalLint' -DefaultValue $null
+    if ($null -ne $pptKitLintEvidence) {
+        $pkFiles = @($pptKitLintEvidence.files)
+        $pkZeroViol = @($pkFiles | Where-Object { $_.status -eq 'Completed' -and [int]$_.violatedRules -eq 0 }).Count
+        $pkViolTotal = (@($pkFiles | Measure-Object -Property violatedRules -Sum).Sum)
+        $pkIndetTotal = (@($pkFiles | Measure-Object -Property indeterminateRules -Sum).Sum)
+        $lines.Add("- PptKit 终态规则合规审计（五态）：零违规文件 $pkZeroViol / $($pkFiles.Count)（总违规规则数=$pkViolTotal，无法判定/需人工规则数=$pkIndetTotal）")
+    }
     $lines.Add("- 宿主 AI 视觉门禁：$aiVisualReviewStatus")
     $lines.Add("- 交付状态：$deliveryStatus")
     $fullChainEnabled = [bool](Get-ObjectPropertyValue -Object $Manifest -PropertyName 'fullChainEnabled' -DefaultValue $false)
@@ -2961,6 +2969,63 @@ function Invoke-FinalTeachingBehaviorGate {
     }
     return [pscustomobject]@{ scope = 'TeachingBehaviorOnly'; files = @($items.ToArray()) }
 }
+
+function Invoke-PptKitFinalLint {
+    param($Manifest, [string]$OutputRoot, [string]$RepoRoot)
+    $items = New-Object System.Collections.Generic.List[object]
+    $lintRoot = Join-Path $OutputRoot '17_规则合规审计'
+    if (-not (Test-Path -LiteralPath $lintRoot)) { New-Item -ItemType Directory -Path $lintRoot -Force | Out-Null }
+
+    $cliDll = Join-Path $RepoRoot 'src\PptKit.Cli\bin\Release\net10.0\pptkit.dll'
+    $cliProj = Join-Path $RepoRoot 'src\PptKit.Cli\PptKit.Cli.csproj'
+    $dotnetCmd = Get-Command 'dotnet' -ErrorAction SilentlyContinue
+
+    foreach ($stageFile in @($Manifest.brandStageArtifacts.files)) {
+        $item = [ordered]@{
+            file = [string]$stageFile.file
+            finalPptx = [string]$stageFile.finalPptx
+            finalPptxSha256 = Get-FileSha256OrNull -Path $stageFile.finalPptx
+            status = 'Unavailable'
+            strictPassed = $false
+            compliantRules = 0
+            violatedRules = 0
+            notApplicableRules = 0
+            indeterminateRules = 0
+            approvedExceptionRules = 0
+            reportJson = ''
+            error = ''
+        }
+        try {
+            if ($null -eq $dotnetCmd) { throw 'dotnet CLI not found; cannot run PptKit final lint.' }
+            $stem = [string]$stageFile.deckStem
+            $jsonPath = Join-Path $lintRoot ($stem + '.pptkit-lint.json')
+            if (Test-Path -LiteralPath $cliDll) {
+                $null = & $dotnetCmd.Source $cliDll lint --input $stageFile.finalPptx --repo $RepoRoot --json $jsonPath 2>&1
+            } elseif (Test-Path -LiteralPath $cliProj) {
+                $null = & $dotnetCmd.Source run --project $cliProj -c Release -- lint --input $stageFile.finalPptx --repo $RepoRoot --json $jsonPath 2>&1
+            } else {
+                throw "PptKit CLI project not found: $cliProj"
+            }
+            if (-not (Test-Path -LiteralPath $jsonPath)) {
+                throw "PptKit lint exited ($LASTEXITCODE) without producing JSON report."
+            }
+            $parsed = Read-JsonObject -Path $jsonPath
+            $item.status = 'Completed'
+            $item.strictPassed = [bool]$parsed.StrictPassed
+            $item.compliantRules = [int]$parsed.CompliantRules
+            $item.violatedRules = [int]$parsed.ViolatedRules
+            $item.notApplicableRules = [int]$parsed.NotApplicableRules
+            $item.indeterminateRules = [int]$parsed.IndeterminateRules
+            $item.approvedExceptionRules = [int]$parsed.ApprovedExceptionRules
+            $item.reportJson = $jsonPath
+        } catch {
+            $item.status = 'Error'
+            $item.error = $_.Exception.Message
+        }
+        $items.Add([pscustomobject]$item) | Out-Null
+    }
+    return [pscustomobject]@{ engine = 'PptKit.OpenXml'; root = $lintRoot; files = @($items.ToArray()) }
+}
 # Report failure receipts use the delivery report directory. A preflight
 # failure creates no version directory and therefore cannot claim a receipt.
 $workflowFailurePath = $null
@@ -3352,6 +3417,8 @@ if ($BrandRefresh -or $HighlightBox) {
         # conclusion box while the workflow still reports Completed.
         $finalTeachingBehaviorGate = Invoke-FinalTeachingBehaviorGate -Manifest $manifest -OutputRoot $OutputRoot -RequireAdvanceOnClickDisabled ([bool]$script:EffectiveDisableAdvanceOnClick)
         $manifest | Add-Member -NotePropertyName finalTeachingBehaviorGate -NotePropertyValue $finalTeachingBehaviorGate -Force
+        $pptKitFinalLint = Invoke-PptKitFinalLint -Manifest $manifest -OutputRoot $OutputRoot -RepoRoot $root
+        $manifest | Add-Member -NotePropertyName pptKitFinalLint -NotePropertyValue $pptKitFinalLint -Force
         $finalVisualAuditArtifacts = Invoke-FinalChainVisualAudit -Manifest $manifest -OutputRoot $OutputRoot
         $manifest | Add-Member -NotePropertyName finalVisualAuditArtifacts -NotePropertyValue $finalVisualAuditArtifacts.files -Force
 } else {

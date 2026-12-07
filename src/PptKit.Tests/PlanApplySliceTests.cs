@@ -83,4 +83,54 @@ public sealed class PlanApplySliceTests : IDisposable
         var secondPlan = _engine.Plan(outputPath);
         Assert.Equal(0, secondPlan.TotalChanges);
     }
+
+    [Fact]
+    public void PlanApplyVerify_FixesFontFamilySizeCapAndDecorativeEffects_PreservingTitleAndDisplayExemptions()
+    {
+        var sourcePath = TestDeckBuilder.CreateMinimalDeck(_tempDir, "typo-source.pptx", (_, slidePart) =>
+        {
+            var spTree = slidePart.Slide.CommonSlideData!.ShapeTree!;
+            // 1. Non-standard Chinese font (宋体), oversized 44pt body, with outer shadow
+            spTree.Append(TestDeckBuilder.CreateTextBox(
+                2, "BodyZh", "滑动变阻器原理",
+                eaFont: "宋体", sizeCentiPt: 4400, bold: true, withOuterShadow: true));
+            // 2. Non-standard Latin font (Times New Roman)
+            spTree.Append(TestDeckBuilder.CreateTextBox(
+                3, "BodyEn", "I=U/R 220V",
+                latinFont: "Times New Roman", sizeCentiPt: 3200, bold: true));
+            // 3. Display title >= 56pt (must NOT be capped to 36pt!)
+            spTree.Append(TestDeckBuilder.CreateTextBox(
+                4, "BigDisplay", "欧姆定律",
+                eaFont: "微软雅黑", sizeCentiPt: 6000, bold: true));
+            // 4. Title placeholder 46pt (must NOT be capped!)
+            spTree.Append(TestDeckBuilder.CreateTextBox(
+                5, "SlideTitle", "探究电流与电压的关系",
+                eaFont: "微软雅黑", sizeCentiPt: 4600, bold: true, placeholderType: PlaceholderValues.Title));
+
+            slidePart.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        var outputPath = Path.Combine(_tempDir, "typo-fixed.pptx");
+        var plan = _engine.Plan(sourcePath);
+
+        Assert.Contains(plan.Changes, c => c.RuleId == "TEXT.FONT.FAMILY" && c.ShapeName == "BodyZh" && c.After == "微软雅黑");
+        Assert.Contains(plan.Changes, c => c.RuleId == "TEXT.FONT.FAMILY" && c.ShapeName == "BodyEn" && c.After == "Arial");
+        Assert.Contains(plan.Changes, c => c.RuleId == "TEXT.FONT.SIZE_CAP" && c.ShapeName == "BodyZh" && c.After == "3600");
+        Assert.Contains(plan.Changes, c => c.RuleId == "STYLE.DECORATIVE.EFFECTS" && c.ShapeName == "BodyZh");
+        Assert.DoesNotContain(plan.Changes, c => c.ShapeName == "BigDisplay" && c.RuleId == "TEXT.FONT.SIZE_CAP");
+        Assert.DoesNotContain(plan.Changes, c => c.ShapeName == "SlideTitle" && c.RuleId == "TEXT.FONT.SIZE_CAP");
+
+        var applyReport = _engine.ApplyAndVerify(sourcePath, outputPath);
+        Assert.True(applyReport.VerificationPassed, "Post-apply verification failed for typography/effects slice.");
+        Assert.True(applyReport.InvariantCheck.Passed);
+
+        foreach (var ruleId in new[] { "TEXT.FONT.FAMILY", "TEXT.FONT.SIZE_CAP", "STYLE.DECORATIVE.EFFECTS", "PACKAGE.OPENXML.VALID" })
+        {
+            var outcome = applyReport.PostApplyLint.Rules.Single(r => r.RuleId == ruleId);
+            Assert.Equal(RuleStatus.Compliant, outcome.Status);
+        }
+
+        // Idempotency
+        Assert.Equal(0, _engine.Plan(outputPath).TotalChanges);
+    }
 }
