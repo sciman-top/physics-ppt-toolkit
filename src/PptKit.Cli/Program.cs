@@ -40,6 +40,16 @@ try
             return 0;
         }
 
+        case "export-template":
+        {
+            var outPath = options.TryGetValue("out", out var o) && !string.IsNullOrWhiteSpace(o)
+                ? Path.GetFullPath(o)
+                : Path.Combine(repoRoot, "templates", "physics-16x9.potx");
+            PptKit.Core.OpenXml.TemplateBuilder.BuildPhysicsTemplate(spec, outPath);
+            Console.WriteLine($"Exported PowerPoint template to: {outPath}");
+            return 0;
+        }
+
         case "lint":
         {
             var input = RequireOption(options, "input");
@@ -104,6 +114,7 @@ static void PrintHelp()
     Console.WriteLine("  pptkit plan --input <file.pptx> [--rules <id1,id2>] [--json <plan.json>] [--repo <root>]");
     Console.WriteLine("  pptkit apply --input <src.pptx> --output <dst.pptx> [--rules <id1,id2>] [--json <report.json>] [--repo <root>]");
     Console.WriteLine("  pptkit export-rules-doc [--out <path.md>] [--repo <root>]");
+    Console.WriteLine("  pptkit export-template [--out <path.potx>] [--repo <root>]");
 }
 
 static Dictionary<string, string> ParseOptions(string[] tokens)

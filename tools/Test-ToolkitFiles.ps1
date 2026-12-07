@@ -100,6 +100,8 @@ $required = @(
     'vba\PhysicsPptReportOnly.bas',
     'vba\ApplyPhysicsPptMasterStyle.bas',
     'examples\fixtures\minimal-physics-sample.pptx',
+    'examples\fixtures\regression-mixed-failures.pptx',
+    'templates\physics-16x9.potx',
     'examples\fixtures\formula-ir.valid.json',
     'examples\fixtures\formula-ir.invalid.json',
     'examples\fixtures\formula-unicodemath.valid.json',

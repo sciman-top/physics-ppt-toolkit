@@ -27,7 +27,13 @@ physics-ppt-toolkit/
 │  ├─ GitHub远端迁移说明.md
 │  └─ 公式两篇（处理说明 / GoldSet编制SOP）
 ├─ config/
-│  └─ physics-ppt-style.config.json       样式运行配置（含公式白名单与安全开关）
+│  ├─ physics-ppt-style.config.json       样式运行配置（含公式白名单与安全开关）
+│  ├─ physics-symbols.json                GB/T 3102 物理量与单位正斜体真源
+│  └─ physics-ppt-rules.json              统一可执行规则注册表
+├─ src/                                   .NET 10 + OpenXML 统一核心（PptKit.Core / PptKit.Cli / PptKit.Tests）
+├─ templates/
+│  └─ physics-16x9.potx                   从唯一真源派生的课堂规范源头母版
+├─ .agents/skills/                        标准化 AI 协同 Skill（physics-ppt-lint-and-fix）
 ├─ tools/                                 PowerShell 工具链
 │  ├─ Invoke-PhysicsPptWorkflow.ps1       工作流编排入口
 │  ├─ Normalize-PhysicsPpt.ps1            核心规范化实现
