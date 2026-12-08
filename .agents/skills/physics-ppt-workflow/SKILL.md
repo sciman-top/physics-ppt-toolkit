@@ -21,8 +21,8 @@ Follow this strict operating contract whenever working on junior-high physics PP
      `pptkit apply --input "<src.pptx>" --output "<dst.pptx>" --json "<apply-report.json>"`
   4. Brand visual refresh (pure OpenXML, zero COM):
      `pptkit brand-refresh --input "<src.pptx>" --output "<brand.pptx>" --json "<brand-report.json>"`
-  5. Measure Tier 2 layout/overflow regressions via read-only PowerPoint host (when no user PowerPoint deck is open):
-     `pwsh -NoProfile -File tools/Measure-PptxHostLayout.ps1 -Mode LayoutMeasure -SourcePptx "<src.pptx>" -TargetPptx "<dst.pptx>" -OutputJson "<layout.json>"`
+  5. Run the closed-loop Tier 2 layout-guarded apply (automatic read-only PowerPoint host measurement → ≤2 bounded shrink rounds >= 24 pt → exact single-shape rollback for persistent overflows):
+     `pwsh -NoProfile -File tools/Invoke-PptKitLayoutGuardedApply.ps1 -InputPath "<src.pptx>" -OutputPath "<dst.pptx>" -ReceiptJson "<layout-guard-receipt.json>"`
   6. Never modify `<src.pptx>` in place.
 - **Full delivery chain (`-FullChain`, always `PptKit.OpenXml` write-back — review switches never downgrade to legacy COM)**:
   - Run `tools/Invoke-PhysicsPptWorkflow.ps1 -InputPath "<src.pptx>" -Mode NormalizeAndPdf -FullChain -DisableAdvanceOnClick` (stages 1–3 all run zero-COM via `PptKit.OpenXml`; PowerPoint is used read-only for PDF/PNG export and layout measurement; Error-level `pptKitFinalLint` violations block delivery; pass `-LegacyComEngine` only for emergency rollback).

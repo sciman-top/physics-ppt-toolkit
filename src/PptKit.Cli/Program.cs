@@ -136,6 +136,29 @@ try
             return report.VerificationPassed ? 0 : 1;
         }
 
+        case "remediate-overflow":
+        {
+            var source = RequireOption(options, "source");
+            var candidate = RequireOption(options, "target");
+            var output = RequireOption(options, "output");
+            var regJson = RequireOption(options, "regressions");
+            var action = options.TryGetValue("action", out var act) && !string.IsNullOrWhiteSpace(act) ? act : "shrink";
+            var scale = options.TryGetValue("scale", out var sc) && double.TryParse(sc, out var scVal) ? scVal : 0.92;
+            var minPt = options.TryGetValue("min-pt", out var mp) && double.TryParse(mp, out var mpVal) ? mpVal : 24.0;
+
+            var targets = LayoutReflowRemediation.LoadRegressionsFromMeasureJson(regJson);
+            var report = LayoutReflowRemediation.Remediate(spec, source, candidate, output, targets, action, scale, minPt);
+
+            WriteOptionalJson(options, "json", report, jsonOptions);
+            Console.WriteLine($"RemediateOverflow ({report.Mode}) -> {report.OutputPath}");
+            Console.WriteLine($"  Shrunk={report.ShrunkCount}, RolledBack={report.RolledBackCount}, OpenXmlValid={(report.OpenXmlValid ? "PASSED" : "FAILED")}, WriteGuard={(report.WriteGuardPassed ? "PASSED" : "FAILED")}");
+            foreach (var d in report.Decisions)
+            {
+                Console.WriteLine($"  slide {d.Slide,2} [{d.Action,-18}] {d.ShapeName} (id={d.ShapeId}): {d.Details}");
+            }
+            return (report.OpenXmlValid && report.WriteGuardPassed) ? 0 : 1;
+        }
+
         case "brand-refresh":
         {
             var input = RequireOption(options, "input");
@@ -173,6 +196,7 @@ static void PrintHelp()
     Console.WriteLine("  pptkit export-roles --input <file.pptx> [--json <roles.json>] [--repo <root>]");
     Console.WriteLine("  pptkit plan --input <file.pptx> [--rules <ids>] [--roles <roles.json>] [--json <plan.json>] [--repo <root>]");
     Console.WriteLine("  pptkit apply --input <src.pptx> --output <dst.pptx> [--rules <ids>] [--roles <roles.json>] [--json <report.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit remediate-overflow --source <orig.pptx> --target <cand.pptx> --output <dst.pptx> --regressions <measure.json> [--action shrink|rollback] [--scale 0.92] [--min-pt 24] [--json <out.json>]");
     Console.WriteLine("  pptkit brand-refresh --input <src.pptx> --output <dst.pptx> [--assets <dir>] [--json <report.json>] [--repo <root>]");
     Console.WriteLine("  pptkit export-rules-doc [--out <path.md>] [--repo <root>]");
     Console.WriteLine("  pptkit export-template [--out <path.potx>] [--repo <root>]");

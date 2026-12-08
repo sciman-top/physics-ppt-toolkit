@@ -56,6 +56,7 @@ $required = @(
     'config\corpus\slide-roles.json',
     'tools\Normalize-PhysicsPpt.ps1',
     'tools\Measure-PptxHostLayout.ps1',
+    'tools\Invoke-PptKitLayoutGuardedApply.ps1',
     'tools\Invoke-CorpusRegression.ps1',
     'tools\Export-FormulaOmmlCandidates.ps1',
     'tools\PhysicsPpt.Formula.ps1',

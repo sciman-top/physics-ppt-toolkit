@@ -224,4 +224,49 @@ public sealed class RefactorHardeningTests : IDisposable
         Assert.True(report.VerificationPassed, "mc:AlternateContent transition update must remain OpenXML valid.");
         Assert.Equal(0, _engine.Plan(dst, new HashSet<string> { "SLIDE.TRANSITION.ADVANCE_ON_CLICK" }).TotalChanges);
     }
+
+    [Fact]
+    public void LayoutReflowRemediation_ShrinksAboveFloor_RollsBackAtFloor_AndPreservesSiblingShapes()
+    {
+        var src = TestDeckBuilder.CreateMinimalDeck(_tempDir, "remed-src.pptx", (_, slidePart) =>
+        {
+            var spTree = slidePart.Slide.CommonSlideData!.ShapeTree!;
+            // Shape 2: 32pt body (can shrink safely to 29.0pt >= 24pt)
+            spTree.Append(TestDeckBuilder.CreateTextBox(2, "ShrinkableBox", "电磁铁原理说明", eaFont: "宋体", sizeCentiPt: 3200, bold: false));
+            // Shape 3: 24pt body (cannot shrink below 24pt floor -> must auto-rollback to source)
+            spTree.Append(TestDeckBuilder.CreateTextBox(3, "FloorBox", "已达下限文字", eaFont: "宋体", sizeCentiPt: 2400, bold: false));
+            // Shape 4: Healthy sibling shape (must keep its normalized bold/font untouched!)
+            spTree.Append(TestDeckBuilder.CreateTextBox(4, "SiblingBox", "兄弟正常文本框", eaFont: "宋体", sizeCentiPt: 3200, bold: false));
+            slidePart.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        var cand = Path.Combine(_tempDir, "remed-cand.pptx");
+        var apply = _engine.ApplyAndVerify(src, cand, new HashSet<string> { "TEXT.FONT.FAMILY", "TEXT.BOLD.VISIBILITY" });
+        Assert.True(apply.VerificationPassed);
+
+        var remediated = Path.Combine(_tempDir, "remed-out.pptx");
+        var targets = new List<LayoutRegressionTarget>
+        {
+            new(1, "2", "ShrinkableBox", 1, 2, true),
+            new(1, "3", "FloorBox", 1, 2, true)
+        };
+        var rep = LayoutReflowRemediation.Remediate(_spec, src, cand, remediated, targets, action: "shrink", scaleFactor: 0.92, minFontSizeFloorPt: 24.0);
+
+        Assert.True(rep.OpenXmlValid);
+        Assert.True(rep.WriteGuardPassed);
+        Assert.Equal(1, rep.ShrunkCount);
+        Assert.Equal(1, rep.RolledBackCount);
+        Assert.Contains(rep.Decisions, d => d.ShapeId == "2" && d.Action == "Shrunk");
+        Assert.Contains(rep.Decisions, d => d.ShapeId == "3" && d.Action == "RolledBackAtFloor");
+
+        // Verify sibling shape 4 kept its normalized Microsoft YaHei + bold while shape 3 reverted to Songti
+        var dumped = _engine.DumpResolvedStyles(remediated);
+        var s2 = dumped.Single(r => r.ShapeId == "2");
+        var s3 = dumped.Single(r => r.ShapeId == "3");
+        var s4 = dumped.Single(r => r.ShapeId == "4");
+        Assert.True(s2.SizePt is >= 24.0 and < 32.0, $"Expected shrunk size in [24,32), got {s2.SizePt}");
+        Assert.Equal("宋体", s3.EastAsianFont);
+        Assert.Equal("微软雅黑", s4.EastAsianFont);
+        Assert.True(s4.Bold);
+    }
 }
