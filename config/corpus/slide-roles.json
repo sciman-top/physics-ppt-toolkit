@@ -1,0 +1,2559 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08",
+  "description": "12册真实物理课件轻量页型角色索引与源件SHA-256基线（Git受管，大PPTX留在本地PPTX/目录）。人工修订Role后可直接作为pptkit --roles覆写输入。",
+  "decks": {
+    "17.1电流与电压、电阻的关系（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 26,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电流与电压、电阻的关系 / 广州番禺王耀强 / 知乎主页： / https://"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "欧姆定律"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "电压 / 由电源提供。电压是形成电流的原因。 / 电阻 / 的大小取决于导体的材"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "欧姆定律 / ： / 电流 / 的大小取决于 / 电压 / 和 / 电阻 / 因"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Divider",
+          "PreviewText": "验证电流与电压的正比关系"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "实验要求： / 1 / 、根据实验目的，设计电路图和数据表格。 / 2 / 、连"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "验证电流与电压的正比关系 / 实验目的： / 电源、开关、导线、电压表、电流表、"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "定值 / 电阻 / 多组数据，寻找普遍规律。"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "验证电流与电压的正比关系 / 变阻器的作用：调节电路中的 / 电压 / 和 / "
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Content",
+          "PreviewText": "电压 / U / / / V / 0.5 / 1.0 / 1.5 / 2.0 /"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "定值 / 电阻 / 定值 / 电阻 / 验证电流与电压的正比关系"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "实验步骤： / 1 / 、根据电路图，连接电路。 / 2 / 、用滑动变阻器调节"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "注意事项： / 1 / ．注意电压表、电流表是否需要调零。 / 2 / ．连接电"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "验证电流与电压的正比关系 / 2 / 倍 / 2 / 倍 / 3 / 倍 / 3"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "欧姆定律 / ： / 当 / 电阻一定 / 时，通过导体的电流跟导体两端的电压成"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Divider",
+          "PreviewText": "验证电流与电阻的反比关系"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "验证电流与电阻的反比关系 / 当验证电流与电阻的反比关系时，要控制 / ____"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "实验步骤： / 1 / 、根据电路图，连接电路。 / 2 / 、用变阻器调节导体"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "电阻 / R / / / Ω / 电流 / I / / / A / 0.4 / "
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "欧姆定律 / ： / 当 / 电阻一定 / 时，通过导体的电流跟导体两端的电压成"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        }
+      ]
+    },
+    "17.3电阻的测量（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 36,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电阻的测量 / 广州番禺王耀强 / 知乎主页： / https://www.zh"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "伏安法测电阻"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "未知电阻 / Rx / 蓝"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "测量导体的电阻大小 / 实验目的： / 电源、开关、导线、电压表、电流表、 / "
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "伏安法测电阻 / L"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "描点连线，得出图象。"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "实验步骤： / 1 / 、根据电路图，连接电路。 / 3 / 、重复步骤 / 2"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "注意事项： / 1 / ．注意电压表、电流表是否需要调零。 / 2 / ．连接电"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Divider",
+          "PreviewText": "动手实验"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Content",
+          "PreviewText": "多组数据， / 计算平均值， / 减小 / 误差 / 。 / 正比 / 导体的电"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "误差所致 / ? / 正比 / 导体的电阻大小与 / 材料 / 、 / 长度 /"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Video",
+          "PreviewText": "由 / 灯泡外壁 / 的 / 温度 / 升高 / 可知 / ， / 灯丝 / 的"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "电流 / 热 / 效应 / ：电流通过导体时会发热， / ____ / 能转化为"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "× / 多组数据，计算平均值，减小 / 误差 / 。 / 多组数据，寻找普遍规律"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Divider",
+          "PreviewText": "巩固练习"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Content",
+          "PreviewText": "1 / . / 下图是用伏安法测量电阻的电路图。 / （ / 1 / ）根据电路"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "①电流表正负接线柱接反； / 2 / . / 一个小灯泡上标着“ / 2 / ."
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "2 / . / 一个小灯泡上标着“ / 2 / . / 2 / V / 0 / "
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Content",
+          "PreviewText": "3 / ．在用“伏安法测电阻”的实验中，有两位同学分别选用定值电阻和小灯泡为测量"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Divider",
+          "PreviewText": "拓展"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "多用表 / 正 / 表笔 / 负 / 表笔"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "测电压 / U / 测电流 / I / 测电阻 / R"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Video",
+          "PreviewText": "多用表测量电阻 / 视频"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Video",
+          "PreviewText": "检测 / 断 / 路：断开的元件，电阻值无穷大。 / 视频"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Video",
+          "PreviewText": "视频 / 多用表测量 / 导线两端的电压"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "U / = / 16 / . / 5mV / = / 0 / . / 0165V"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Content",
+          "PreviewText": "测电压 / U / 测电流 / I / 测电阻 / R / 动手实验"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "接 / 3 / V / 量程时， / 电压表的电阻为 / 3000Ω"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "接 / 0 / . / 6 / A / 量程时， / 电流表的电阻为 / 0 /"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Content",
+          "PreviewText": "3000Ω / ≈ / 10Ω / 0 / ～ / 20Ω / ≈ / 0 / "
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 3 / 、"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "17.4欧姆定律在串并联电路中的应用、电路故障（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 61,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "欧姆定律在串并联电路中的应用 / 电路故障 / 广州番禺王耀强 / 知乎主页： "
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Content",
+          "PreviewText": "欧姆定律 / ： / 当 / 电阻一定 / 时，通过导体的电流跟导体两端的电压成"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "I / ＝ / I / 1 / ＝ / I / 2 / I / ＝ / I / "
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Divider",
+          "PreviewText": "串联电路中的 / 电流、电压、电阻规律"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "I / ＝ / I / 1 / ＝ / I / 2 / U / ＝ / U / "
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "1 / 、 / 如图，电源 / 两端 / 电压 / U / = / 10 / V"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "R / ＝ / R / 1 / + / R / 2 / 解 / ：（ / 1 /"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "I / ＝ / I / 1 / ＝ / I / 2 / U / ＝ / U / "
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "2 / 、如图所示，电源电压保持不变，电阻 / R / 1 / 的阻值为 / 5"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Content",
+          "PreviewText": "解 / ：（ / 1 / ） / I / ＝ / I / 1 / ＝ / I /"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "≈ / 10Ω / ≈ / 0.1Ω / ≈ / 3V / 3V / 电流表两端"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Divider",
+          "PreviewText": "并联电路中的 / 电流、电压、电阻规律"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "L / 1 / L / 2 / 0 / . / 06 / A / 3 / V /"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "3 / 、 / 如图，定值电阻 / R / 1 / 与 / R / 2 / 并联"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "R / ＝ / R / 1 / + / R / 2 / （ / 3 / ） / "
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "并联时，相当于导体的 / 横截面积 / 变大， / 所以并联电路的总电阻比各支路"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Content",
+          "PreviewText": "4 / 、 / 如图电路中， / R / 1 / = / 30Ω / ， / R"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "U / ＝ / I / ＝ / U / 1 / ＝ / I / 1 / ＝ / "
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "3000Ω / ≈ / 10Ω / 通过电压表的电流很 / ___ / ，只是灯"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Divider",
+          "PreviewText": "变阻器的动态调节"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "V / 1 / V / 2 / 当变阻器的电阻 / R / 2 / 变大时， /"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Video",
+          "PreviewText": "视频 / 串联电路中，电阻较大的元件，两端电压较 / 大 / ，且成 / 正比 "
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "当变阻器的电阻变大时， / A / 1 / 表示数 / _______ / ， "
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Video",
+          "PreviewText": "视频 / 当电源电压 / 恒定不变 / 时，并联电路的各支路互不影响。 / 干路"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Divider",
+          "PreviewText": "开关的切换 / 测量电阻的其它方法"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Content",
+          "PreviewText": "5 / 、 / 如何用一个电压表和一个已知电阻来测量某未知电阻？小听关于这一问题"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "R / 0 / R / x / V / S / 1 / S / 2 / S / "
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Content",
+          "PreviewText": "6 / 、 / 如图所示 / ，一个电阻器的电阻 / R / 1 / 为 / 1"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "U / ＝ / I / ＝ / U / 1 / ＝ / I / 1 / ＝ / "
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Divider",
+          "PreviewText": "电路故障"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Content",
+          "PreviewText": "L / 2 / L / 1 / L / 2 / L / 1 / 串联电路 / 并"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Video",
+          "PreviewText": "视频 / 串联电路的短路"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Video",
+          "PreviewText": "视频 / 并联电路的短路"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": "L / 2 / L / 1 / L / 2 / L / 1 / 串联电路 / 并"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": "明显变暗或不亮 / 电流很大 / 明显变暗或不亮 / ≈ / 10Ω / ≈ /"
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Content",
+          "PreviewText": "3000Ω / ≈ / 10Ω / ≈ / 0.1Ω / 3V"
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Content",
+          "PreviewText": "不亮 / ≈ / 3V / ≈ / 0A / 3000Ω / ≈ / 10Ω /"
+        },
+        {
+          "SlideNumber": 40,
+          "Role": "Content",
+          "PreviewText": "请计算电路中的电流约为多少 / mA / ？ / = / 1mA"
+        },
+        {
+          "SlideNumber": 41,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 42,
+          "Role": "Content",
+          "PreviewText": "不亮 / ≈ / 0A / ≈ / 0A / 3000Ω / 0 / ～ / 2"
+        },
+        {
+          "SlideNumber": 43,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 44,
+          "Role": "Content",
+          "PreviewText": "不亮 / ≈ / 0V / 电流较大 / ≈ / 0V / 电流较大 / 灯泡 "
+        },
+        {
+          "SlideNumber": 45,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 46,
+          "Role": "Content",
+          "PreviewText": "不亮 / 较大 / ≈ / 0V / 不亮 / ≈ / 0A / 较大 / 以下"
+        },
+        {
+          "SlideNumber": 47,
+          "Role": "Content",
+          "PreviewText": "( / 1 / ) / 当变阻器错误地接了 / 下面 / 两个接线柱，会 / …"
+        },
+        {
+          "SlideNumber": 48,
+          "Role": "Content",
+          "PreviewText": "拓展 / 检测 / 断 / 路位置的方法"
+        },
+        {
+          "SlideNumber": 49,
+          "Role": "Content",
+          "PreviewText": "线内 / 断 / 路 / 检测 / 断 / 路位置的方法"
+        },
+        {
+          "SlideNumber": 50,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 51,
+          "Role": "Video",
+          "PreviewText": "视频 / 使用 / 电压表 / 检测 / 断 / 路位置 / 练习：一人拧松灯泡"
+        },
+        {
+          "SlideNumber": 52,
+          "Role": "Content",
+          "PreviewText": "短 / 路 / 灯泡 / 短 / 路 / 灯泡 / 断 / 路 / 动手实验 /"
+        },
+        {
+          "SlideNumber": 53,
+          "Role": "Divider",
+          "PreviewText": "巩固练习"
+        },
+        {
+          "SlideNumber": 54,
+          "Role": "Content",
+          "PreviewText": "7 / 、如图所示，如果 / R / 1 / ＜ / R / 2 / ，则图中电"
+        },
+        {
+          "SlideNumber": 55,
+          "Role": "Content",
+          "PreviewText": "解 / ： / I / ＝ / I / 1 / ＝ / I / 2 / ＝ / "
+        },
+        {
+          "SlideNumber": 56,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、"
+        },
+        {
+          "SlideNumber": 57,
+          "Role": "Content",
+          "PreviewText": "3 / 、"
+        },
+        {
+          "SlideNumber": 58,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 59,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 60,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 61,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "18.1电能、电功（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 26,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电能、电功 / 广州番禺王耀强 / 知乎主页： / https://www.zh"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电能"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "电源输出 / 电能 / ，使用电器工作"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "电池放电： / 化学 / 能 / 转化为 / 电能 / 能量的单位： / 焦耳 "
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Video",
+          "PreviewText": "各种形式的能量转化为 / 电能 / 机械能          电能 / 发电机 "
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "光能 / 电能 / 机械能          电能 / 化学能 / 内能    "
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "电能表 / 生活常用的电能单位： / 度 / 、 / 千瓦时 / （ / kW "
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "小明家中 / 2 / 月底与 / 3 / 月底电能表的示数如图所示， / 那么他"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Divider",
+          "PreviewText": "电功"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "水流做功 / ，使水轮转动。 / 水的 / 重力势能 / 转化为水轮的动能。"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "电流做功 / ， / ____ / 能 / 转化 / 为 / ____ / 能和"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "电能转化为 / ______ / 能 / 电能转化为 / ____ / 能 / "
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "W / = / 30 / J / 电功 / 焦耳 / 电功 / （电流做功）： "
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "时间 / 越 / ___ / ，水流做 / 功 / 越多。 / 水流 / 越大，"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "水流 / 越大， / 高度差 / 越大， / 时间 / 越长，水流做 / 功 /"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Content",
+          "PreviewText": "当用电器两端的 / 电压 / 为1V / ， / 通过的 / 电流 / 为lA "
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "1 / 、一个小灯泡的两端加 / 2 / . / 5 / V / 电压时，电流是"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "特斯拉 / model / S / 7000 / 个锂电池并联和串联"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "2 / 、有一个锂电池，电压为 / 3 / . / 7 / V / ，容量为 /"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 电功 / （电流做功）： / 电能转化"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "18.2电功率（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 44,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电功率 / 广州番禺王耀强 / 知乎主页： / https://www.zhih"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电功率"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Video",
+          "PreviewText": "电功 / （电流做功 ） / ： / 电能转化 / 为其它形式的能量。 / 灯泡"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "电功 / 时间 / 8W = 8J/s / 意义： / ____________"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "节能灯 / 白炽灯 / LED / 灯比节能灯、白炽灯省电。空调很费电。 / 相"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "24 W / 电功率 / 越大，电流做功越 / 快 / ，消耗电能越 / 快 /"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "挡位由低到高： / 30 W / 、 / 33 W / 、 / 38 W / 空"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "1 / 、一台电脑工作 / 10 / min / ，消耗了 / 1 / . / "
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "24 W / 电功率 / 大的用电器，消耗电能就 / 快 / 。 / 电功率 /"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "当 / 电功率 / 越大，电流做功越 / 快 / ，消耗电能越 / 快 / 时，"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Divider",
+          "PreviewText": "kW / · / h"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "电功 / 时间 / 8W = 8J/s / 意义： / ____________"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "4 / 、 / 1 / 度电可以供 / 40 / W / 的灯泡工作多少小时？ "
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Divider",
+          "PreviewText": "P / = / UI"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "电功率的大小取决于 / 电压 / 和 / 电流 / 瓦 / 伏安"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "5 / 、某次雷电的平均电流约 / 2×10 / 4 / A / ，电压约 / "
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Divider",
+          "PreviewText": "串并联中的电功率"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "L / 2 / L / 1 / L / 1 / L / 2 / 灯泡亮度与 / "
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "较亮 / 较亮 / L / 2 / L / 1 / L / 1 / L / 2 "
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "7 / 、 / 如图，电源电压是 / 10 / V， / 灯泡 / L / 1 "
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "解 / ：（ / 1 / ） / 串联 / 电路中 / ， / R / ＝ / "
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Content",
+          "PreviewText": "串联的元件越多，电路的总电阻越 / 大 / ，电流越 / 小 / 。 / L /"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "8 / 、 / 如图，电源电压是 / 10 / V / ， / 灯泡 / L /"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Content",
+          "PreviewText": "解 / ：（ / 1 / ） / 并联 / 电路中 / ， / U / ＝ / "
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "并联电路中， / 电阻 / 较 / 小 / 的支路，电流、电功率都 / 较 / "
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Divider",
+          "PreviewText": "额定功率、实际功率 / 伏安法测电功率"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "伏安法测量小灯泡的电功率 / 实验目的： / 电源、开关、导线、电压表、电流表、"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "次数 / 电压 / U / /V / 电流 / I / /A / 电功率 / P"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Content",
+          "PreviewText": "实验步骤： / 1 / 、根据电路图，连接电路。 / 3 / 、重复步骤 / 2"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Content",
+          "PreviewText": "注意事项： / 1 / ．注意电压表、电流表是否需要调零。 / 2 / ．连接电"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": "0.5V / 0.16A / 2V / 0.26A / 0.96W / 灯泡亮度"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Content",
+          "PreviewText": "额定电压 / ：用电器正常工作时的电压。 / 额定功率 / ：用电器在额定电压下"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": "额定电压 / ：用电器正常工作时的电压。 / 额定功率 / ：用电器在 / 额定"
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Content",
+          "PreviewText": "9 / 、一个“ / 220V  880W” / 的电炉，正常工作时电阻丝的电阻"
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Content",
+          "PreviewText": "小结 / 2 / 、"
+        },
+        {
+          "SlideNumber": 40,
+          "Role": "Content",
+          "PreviewText": "小结 / 3 / 、 / 4 / 、"
+        },
+        {
+          "SlideNumber": 41,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 42,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 43,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 44,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "18.4焦耳定律（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 39,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "焦耳定律 / 广州番禺王耀强 / 知乎主页： / https://www.zhi"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电流 / 热 / 效应"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Video",
+          "PreviewText": "视频 / 疯狂实验： / 100 / A / 的电流通过铁钉！ / 电流 / 热"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "电 / 热 / 器 / 电热水器 / 电暖器 / 电饭煲 / 电流 / 热 / "
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "电阻 / ：物体对电流的 / 阻碍作用 / 。 / 电子与正离子频繁 / 碰撞 "
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Video",
+          "PreviewText": "电流 / 增大，频繁 / 碰撞 / ，正离子的 / 振动 / 加剧， / ___"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "通电时间 / 越 / ____ / ， / 电流 / 越 / ____, / 电"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Divider",
+          "PreviewText": "焦耳定律实验"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "R / 5Ω / 10Ω / 产生的 / 热量 / 与 / __________"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Content",
+          "PreviewText": "5Ω / 密封 / 空气受 / 热 / 膨胀"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "5Ω / 10Ω / 电流 / 和 / 通电时间 / 相同时， / 电阻 / 大"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Video",
+          "PreviewText": "视频 / 当 / 电流 / 、 / 通电时间 / 相同时， / 电阻 / 越大，"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "电阻 / 和 / 通电时间 / 相同时， / 电流 / 大小 / 不同。 / 5"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Video",
+          "PreviewText": "视频 / 当 / 电阻 / 、 / 通电时间 / 相同时， / 电流 / 越大，"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "1 / 、某导体的电阻是 / 3Ω / ，通过 / 2A / 的电流时， / 5"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "2 / 、如图，电阻丝的电阻为 / 60Ω / ，通过的电流为 / 3A / ，"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "电热孵化器 / 电热的应用"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "电热的危害及防止 / 散热孔 / 散热风扇"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "输电线很长， / 电阻不小，而且 / 电流很大，所以 / 电热 / 损耗不小。"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Divider",
+          "PreviewText": "电 / 热 / 器 与 非电热器"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "电 / 热 / 器和 / 电阻器 / 中，电能 / 全部 / 转化为内能。 / "
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Content",
+          "PreviewText": "电能 / 机械能、光能 / 内能 / 非电热器 / 非电热器产生的热量 / Q "
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "超 / 导体 / ：在 / 很低的温度 / 时， / 电阻变为 / 零 / 。 "
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Divider",
+          "PreviewText": "巩固练习"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Content",
+          "PreviewText": "3 / . / 将规格都是“ / 220 / V / 180 / W / ”的一"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "4 / . / 一台额定功率是 / 450 / W / 的电饭锅，在额定电压下使"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "6. / 一个电热水壶中装了 / 1L / 的水，电功率为 / 1000W / "
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Content",
+          "PreviewText": "U / ＝ / 10 / V / U / ＝ / 10 / V / R / 2 "
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Divider",
+          "PreviewText": "拓展"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Content",
+          "PreviewText": "节能灯 / 白炽灯 / LED / 灯 / 60W / 15W / 9W / 效"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": "各种 / 发光二极管 / （ / LED / ） / 广告牌 / 手电筒 / 手"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 3 / 、"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "19生活用电（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 65,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "生活用电 / 广州番禺王耀强 / 知乎主页： / https://www.zhi"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "家庭电路"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "10 / kV / 220 / V / 配电室"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "电能表 / 总开关 / ( / 保护装置 / ) / 相线 / ( / 火线 /"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "0.2A / 0.2A / 电能表 / 总开关 / ( / 保护装置 / ) /"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "开关接在 / 相线 / 上"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "相线 / 中性线 / 相线 / 中性线"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "0.2A / 0.2A / 电能表 / 总开关 / ( / 保护装置 / ) /"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Divider",
+          "PreviewText": "过载（总功率过大） / 导致电流过大"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Video",
+          "PreviewText": "视频 / 过载（ / 总功率 / 过大）"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "P / = / P / 1 / + / P / 2 / + …+ / P / n"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "P / ＝ / P / 1 / + / P / 2 / + / …… + / P"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Divider",
+          "PreviewText": "短路导致电流过大"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "导线绝缘皮老化、破损，天气潮湿"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "0.2A / 0.2A / 电能表 / 总开关 / ( / 保护装置 / ) /"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Content",
+          "PreviewText": "短路 / 导线绝缘皮老化、破损，天气潮湿"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Video",
+          "PreviewText": "短路 / 时， / 电流过大 / ，保险丝熔断 / 视频 / 短路"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "电阻较 / ___ / 、熔点较 / ___ / 的铅锑合金 / 熔点 / :2"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频 / 保险丝"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "越粗的保险丝，额定电流越大。 / 选择合适的保险丝。"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "空气开关 / 空气开关： / 过载（ / 总功率 / 过大）或 / 短路 / 时"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Divider",
+          "PreviewText": "低压触电"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Content",
+          "PreviewText": "我国家庭电压： / 220 / V / 我国工厂动力电压： / 380 / V "
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "1 / 、当 / I / > / 1 / mA / 时，感觉发麻。 / 2 / "
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Video",
+          "PreviewText": "视频 / 低压触电 / 干木凳 / 相线 / 中性线 / 相线 / 中性线 / "
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Video",
+          "PreviewText": "单 / 线 / 触电 / 相线 / 中性线 / 低压触电 / 视频"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Content",
+          "PreviewText": "2 / 、在下列情况中，会造成触电事故的是（      ） / A / ．甲、乙"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "3 / 、如图所示，甲站在干燥的木桌上一只手接触到火线；乙站在地上一只手接触到零"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "急救"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Divider",
+          "PreviewText": "测电笔"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Video",
+          "PreviewText": "视频 / 测电笔的 / 正确 / 使用"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Content",
+          "PreviewText": "氖管 / 电阻 / 笔尾金属体 / 弹簧 / 笔尖金属体 / 10 / 6 / "
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": "相线 / 中性线"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Video",
+          "PreviewText": "视频 / 测电笔的 / 错误 / 使用"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": "√"
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "Divider",
+          "PreviewText": "漏电、地线"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 40,
+          "Role": "Content",
+          "PreviewText": "金属外壳 / 的用电器"
+        },
+        {
+          "SlideNumber": 41,
+          "Role": "Content",
+          "PreviewText": "相线 / ( / 火线 / L / ) / 中性线 / ( / 零线 / N /"
+        },
+        {
+          "SlideNumber": 42,
+          "Role": "Content",
+          "PreviewText": "接地体"
+        },
+        {
+          "SlideNumber": 43,
+          "Role": "Content",
+          "PreviewText": "相线 / ( / 火线 / L / ) / 中性线 / ( / 零线 / N /"
+        },
+        {
+          "SlideNumber": 44,
+          "Role": "Content",
+          "PreviewText": "相（火）线 / 中性（零）线 / 保护（地）线 / 插座 / 接线时要“ / 左"
+        },
+        {
+          "SlideNumber": 45,
+          "Role": "Content",
+          "PreviewText": "4 / 、请用笔画线表示导线，将图中的电灯、开关和插座 / 接入家庭电路中。 /"
+        },
+        {
+          "SlideNumber": 46,
+          "Role": "Content",
+          "PreviewText": "5 / 、将图中各元件接入电路，要求：开关只控制电灯；三孔插座带保险丝。 / 相"
+        },
+        {
+          "SlideNumber": 47,
+          "Role": "Content",
+          "PreviewText": "仔细观察三线插头，有什么发现？"
+        },
+        {
+          "SlideNumber": 48,
+          "Role": "Content",
+          "PreviewText": "空气开关 / 测试 / ( / Test / ) / 按钮 / 0 / . / "
+        },
+        {
+          "SlideNumber": 49,
+          "Role": "Content",
+          "PreviewText": "相线 / ( / 火线 / L / ) / 中性线 / ( / 零线 / N /"
+        },
+        {
+          "SlideNumber": 50,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 51,
+          "Role": "Divider",
+          "PreviewText": "高压触电"
+        },
+        {
+          "SlideNumber": 52,
+          "Role": "Video",
+          "PreviewText": "视频 / 电弧"
+        },
+        {
+          "SlideNumber": 53,
+          "Role": "Video",
+          "PreviewText": "电弧 / 触电 / 视频"
+        },
+        {
+          "SlideNumber": 54,
+          "Role": "Video",
+          "PreviewText": "视频 / 跨步 / 触电 / 单脚跳离或双脚并拢跳离 / 不 / 接触 / 低压"
+        },
+        {
+          "SlideNumber": 55,
+          "Role": "Divider",
+          "PreviewText": "防雷"
+        },
+        {
+          "SlideNumber": 56,
+          "Role": "Content",
+          "PreviewText": "雷电是云层电荷的放电现象"
+        },
+        {
+          "SlideNumber": 57,
+          "Role": "Content",
+          "PreviewText": "避雷针 / 避雷带 / 避雷针"
+        },
+        {
+          "SlideNumber": 58,
+          "Role": "Content",
+          "PreviewText": "避雷线"
+        },
+        {
+          "SlideNumber": 59,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 开关接在 / 相线 / 上 / 正常工"
+        },
+        {
+          "SlideNumber": 60,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、"
+        },
+        {
+          "SlideNumber": 61,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 62,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 63,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 64,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 65,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "20.1磁现象、磁场（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 56,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "磁现象、磁场 / 广州番禺王耀强 / 知乎主页： / https://www.z"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Content",
+          "PreviewText": "排斥 / 排斥 / 吸引 / 同 / 种电荷互相 / 排斥 / ， / 异 / "
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Divider",
+          "PreviewText": "磁体"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Video",
+          "PreviewText": "磁体与 / 铁 / 、 / 钴 / 、 / 镍 / 等物体相互 / 吸引 / 视"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "门吸 / 冰箱贴 / 磁吸 / 磁体"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "磁性螺丝刀 / 扬声器 / 核磁共振 / 钕磁铁 / 磁吸 / 磁盘"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "条形磁体 / 蹄形磁体 / 磁针"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "细铁屑 / 磁极 / ：磁体上磁性最强的区域。"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "视频 / 指向性 / ：磁体静止时可以指向南北"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "N / S / N / 极 / ( / 北 / ) / S / 极 / ( / "
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "罗盘 / 指南针 / 司南"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "子（北） / 午（南） / 酉 / （西） / 卯 / （东） / 指向性 / "
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "南 / 东 / 西 / 地理 / 北 / 极 / 旁 / 地理 / 南 / 极 "
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Video",
+          "PreviewText": "同 / 名磁极相互 / 排斥 / ， / 异 / 名磁极相互 / 吸引 / 。 "
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "N / S"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "S / N / N / S / 吸引"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Content",
+          "PreviewText": "S / N / N / S / S / N / 排斥"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "N / S / N / N / S / S / N / N / N / N / "
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Divider",
+          "PreviewText": "磁化"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Video",
+          "PreviewText": "铁、钴、镍等物体被 / 磁化 / 后，成为 / 磁体 / 磁化 / 视频"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "S / N / N / S / 磁化 / 同 / 名磁极相互 / 排斥"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Divider",
+          "PreviewText": "磁场"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "磁体周围存在看不见、摸不着的 / 磁场 / 磁场"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "磁场 / 是真实存在的，但 / 磁感线 / 并 / 不 / 存在。 / 磁感线 "
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "磁场 / 是真实存在的，但 / 磁感线 / 并 / 不 / 存在。 / 磁感线 "
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Content",
+          "PreviewText": "小磁针 / N / 极的方向与 / 磁场方向 / 一致 / 磁场方向"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Video",
+          "PreviewText": "视频 / 异名磁极相互吸引"
+        },
+        {
+          "SlideNumber": 40,
+          "Role": "Content",
+          "PreviewText": "异名磁极相互吸引 / 小磁针 / N / 极的方向与 / 磁场方向 / 一致"
+        },
+        {
+          "SlideNumber": 41,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 42,
+          "Role": "Content",
+          "PreviewText": "同名磁极相互排斥 / 小磁针 / N / 极的方向与 / 磁场方向 / 一致"
+        },
+        {
+          "SlideNumber": 43,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 44,
+          "Role": "Video",
+          "PreviewText": "地磁场 / 视频"
+        },
+        {
+          "SlideNumber": 45,
+          "Role": "Content",
+          "PreviewText": "南 / 东 / 西 / 地理 / 北 / 极 / 旁 / 地理 / 南 / 极 "
+        },
+        {
+          "SlideNumber": 46,
+          "Role": "Content",
+          "PreviewText": "南 / 东 / 西 / 北 / 地磁场 / S / 极 / ( / 南 / ) "
+        },
+        {
+          "SlideNumber": 47,
+          "Role": "Content",
+          "PreviewText": "地磁场 / 地磁场 / S / 极 / ( / 南 / ) / 地磁场 / N "
+        },
+        {
+          "SlideNumber": 48,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 磁体与 / 铁 / 、 / 钴 / 、 / 镍 / 等"
+        },
+        {
+          "SlideNumber": 49,
+          "Role": "Content",
+          "PreviewText": "5 / 、 / 小磁针 / N / 极的方向与 / 磁场方向 / 一致 / 4 "
+        },
+        {
+          "SlideNumber": 50,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 51,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 52,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 53,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 54,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 55,
+          "Role": "Blank",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 56,
+          "Role": "Content",
+          "PreviewText": "N / S / N / S"
+        }
+      ]
+    },
+    "20.2电生磁（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 27,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电生磁 / 广州番禺王耀强 / 知乎主页： / https://www.zhih"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电流磁效应"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "N / S / N / S / N / S / 吸引 / 排斥 / 吸引 / 排"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Video",
+          "PreviewText": "电流磁效应 / ：通电导线周围产生磁场 / 视频 / 奥斯特实验"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "电流磁效应 / ：通电导线周围产生磁场 / 磁场方向 / 东 / 西 / 小磁针"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Video",
+          "PreviewText": "视频 / 奥斯特实验"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": "电流磁效应 / ：通电导线周围产生磁场，磁场方向跟电流方向有关 / 磁场方向 /"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Divider",
+          "PreviewText": "通电螺线管的磁场"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Content",
+          "PreviewText": "螺线管 / （ / 线圈 / ） / 漆包线 / 线圈匝数越多，磁性越强。"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "通电螺线管（线圈）的磁场与条形磁体相似"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "螺线管两种不同的绕线方式"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "N / S / N / S / ？ / 通电螺线管（线圈）的 / 磁极 / 跟 "
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Divider",
+          "PreviewText": "安培定则"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Video",
+          "PreviewText": "视频 / 右手 / 握住螺线管，四指的方向与 / 线圈 / 中的 / 电流方向相"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Content",
+          "PreviewText": "N / S / 右手 / 握住螺线管，四指的方向与 / 线圈 / 中的 / 电流"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Video",
+          "PreviewText": "视频 / N / S / 右手 / 握住螺线管，四指的方向与 / 线圈 / 中的"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Content",
+          "PreviewText": "N / S / N / S / N / S / N / S / 安培定则"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "1．判断下面螺线管的 / N / 极和 / S / 极： / 2．判断螺线管中的"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 通电螺线管（线圈）的 / 磁极 / 跟"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    },
+    "20.3电磁铁、电磁继电器（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 36,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电磁铁、电磁继电器 / 广州番禺王耀强 / 知乎主页： / https://ww"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电磁铁"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "电磁铁 / 线圈     铁芯 / = / 线圈 / + / 铁芯"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Video",
+          "PreviewText": "视频 / 铁芯被通电线圈的磁场 / 磁化 / 。 / 电磁铁 / 的磁场 / ="
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "电磁铁磁性强弱可能与什么因素有关？ / 电流大小 / 线圈匝数"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "探究电磁铁的磁性强弱与电流大小的关系 / A / 当 / __________ "
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Video",
+          "PreviewText": "匝数一定 / 时，电流越大，电磁铁的磁性越强 / 视频"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "探究电磁铁的磁性强弱与线圈匝数的关系 / a / b / c / 控制变量 / "
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Video",
+          "PreviewText": "电流一定 / 时，匝数越多，电磁铁的磁性越强 / 视频 / 电磁铁的 / 磁性强"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "电磁起重机 / 视频 / 电磁铁的优点 ： / 1 / 、通过 / 电流的通断 "
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Divider",
+          "PreviewText": "电磁继电器"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "高电压、强电流 / 低电压、弱电流"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "电磁继电器 / 电磁铁 / 衔铁 / 弹簧 / 收缩的弹力，拉起衔铁。 / 触点"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "触点 / 电磁继电器"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Content",
+          "PreviewText": "衔铁 / 弹簧 / 触点 / 电磁铁"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "水位自动报警器 / 电磁铁 / 衔铁 / 弹簧 / 触点"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Video",
+          "PreviewText": "水位自动报警器 / 视频"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频 / 电铃"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "衔铁 / 弹簧片 / 电磁铁 / 电铃 / 螺钉"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "断路 / 弹力拉起衔铁"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Video",
+          "PreviewText": "视频 / 时通时断"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Content",
+          "PreviewText": "电磁阀门 / 电磁锁 / 电磁选矿机 / 电铃 / 电磁铁的应用"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Divider",
+          "PreviewText": "拓展 / 磁悬浮列车"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Content",
+          "PreviewText": "常导电磁悬浮列车 / (EMS) / 电磁铁与钢板相互 / 吸引 / 车身浮起 "
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "日本 / 超导线圈与感应线圈 / 相互 / 排斥 / 和相互 / 吸引 / 车身"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Content",
+          "PreviewText": "永磁悬浮列车 / ( / PML / ) / 两个永久磁体相互 / 排斥 / 武"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "高温超导悬浮列车 / ( / 样车试验 / ) / 超导 / 体 / 与永久磁体"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 铁芯被通电线圈的磁场 / 磁化 / 2 / 、 / 电"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Blank",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Content",
+          "PreviewText": "a / b / c"
+        }
+      ]
+    },
+    "20.4电动机（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 47,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "电动机 / 广州番禺王耀强 / 知乎主页： / https://www.zhih"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Content",
+          "PreviewText": "F / 1 / = / 0 / . / 8 / N / F / 2 / = / "
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Content",
+          "PreviewText": "燃料 / 化学能 / 内能 / 机械能 / 燃烧 / 热 / 机：通过把 / 内"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "电动机 / ： / _____ / 能 → / _____ / 能 / 热机 /"
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Divider",
+          "PreviewText": "磁场对通电导体产生力的作用"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Content",
+          "PreviewText": "， / _____ / 能转化为 / ______ / 能。 / 通电导体的 /"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Content",
+          "PreviewText": "+ / -"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Content",
+          "PreviewText": "通电 / 导体在 / 磁场 / 中受力而运动。 / ______ / 能转化为 "
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Content",
+          "PreviewText": "S / S / 力的方向跟 / __________ / 有关 / 电流方向 /"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Content",
+          "PreviewText": "S / S / 力的方向跟 / 电流方向 / 、 / __________ / "
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Content",
+          "PreviewText": "F / I / S / N / I / S / N / F / S / S / "
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Divider",
+          "PreviewText": "电动机的结构及原理"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Content",
+          "PreviewText": "转子（线圈）与定子（磁体）"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Content",
+          "PreviewText": "F / 1 / 二力 / 不 / 平衡 / F / 2 / F / I / S "
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "F / 1 / F / 2 / 二力平衡 / 二力 / 不 / 平衡 / F /"
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "F / 1 / F / 2 / 顺 / F / 1 / F / 2 / 逆 / "
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Video",
+          "PreviewText": "视频 / 线圈每次转过 / 平衡位置 / 后，都要改变 / 受力方向 / 。"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "换向器 / 电刷 / 顺 / 顺"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Video",
+          "PreviewText": "视频 / 为了在 / 转动 / 中自动交换接线，把线圈的两个末端改造成两个 / "
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "Video",
+          "PreviewText": "视频 / 改变 / 电源正负极 / 或 / 磁体南北极 / 时，线圈就改变 / "
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "Content",
+          "PreviewText": "电动机 / 磁体的 / 磁场 / 通电导体的 / 磁场 / 磁体的磁场 / 通电"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Divider",
+          "PreviewText": "扬声器"
+        },
+        {
+          "SlideNumber": 34,
+          "Role": "Content",
+          "PreviewText": "通电 / 导体在 / 磁场 / 中受力而运动 / 通电导体的 / 磁场 / 磁体"
+        },
+        {
+          "SlideNumber": 35,
+          "Role": "Content",
+          "PreviewText": "交流电 / （ / 电流方向 / 交替变化） / 力的方向跟 / 电流方向 / "
+        },
+        {
+          "SlideNumber": 36,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 37,
+          "Role": "Divider",
+          "PreviewText": "自制简易电动机"
+        },
+        {
+          "SlideNumber": 38,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 39,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 40,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 41,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 2 / 、 / 力的方向跟 / 电流方向 / 、 / "
+        },
+        {
+          "SlideNumber": 42,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 43,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 44,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 45,
+          "Role": "Content",
+          "PreviewText": ""
+        },
+        {
+          "SlideNumber": 46,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 47,
+          "Role": "Video",
+          "PreviewText": "视频"
+        }
+      ]
+    },
+    "20.6磁生电（王耀强）.pptx": {
+      "sourceSha256": null,
+      "slideCount": 33,
+      "slides": [
+        {
+          "SlideNumber": 1,
+          "Role": "Cover",
+          "PreviewText": "磁生电 / 广州番禺王耀强 / 知乎主页： / https://www.zhih"
+        },
+        {
+          "SlideNumber": 2,
+          "Role": "Divider",
+          "PreviewText": "电磁感应"
+        },
+        {
+          "SlideNumber": 3,
+          "Role": "Video",
+          "PreviewText": "_____ / 能转化为 / _____ / 能 / 机械 / 电 / 水能发电"
+        },
+        {
+          "SlideNumber": 4,
+          "Role": "Content",
+          "PreviewText": "电能 / 机械能 / S / N / v / I / 电动机的原理 / ： / "
+        },
+        {
+          "SlideNumber": 5,
+          "Role": "Content",
+          "PreviewText": "灵敏电流计 / 法拉第实验 / 灵敏电流计"
+        },
+        {
+          "SlideNumber": 6,
+          "Role": "Video",
+          "PreviewText": "视频 / 法拉第 / 发现 / 电磁感应 / ： / 闭合回路 / 的导体在 /"
+        },
+        {
+          "SlideNumber": 7,
+          "Role": "Video",
+          "PreviewText": "视频 / 感应电流的方向跟导体的 / 运动方向 / 有关 / 交流电 / （ /"
+        },
+        {
+          "SlideNumber": 8,
+          "Role": "Video",
+          "PreviewText": "视频 / 感应电流的方向与导体的 / 运动方向 / 、 / __________"
+        },
+        {
+          "SlideNumber": 9,
+          "Role": "Video",
+          "PreviewText": "视频 / 导体 / 没有 / 做切割磁感线运动"
+        },
+        {
+          "SlideNumber": 10,
+          "Role": "Video",
+          "PreviewText": "导体不动，磁体左右运动，会产生感应电流吗？ / 运动是相对的"
+        },
+        {
+          "SlideNumber": 11,
+          "Role": "Content",
+          "PreviewText": "______ / 能转化为 / ______ / 能 / 通电 / 导体在磁场中"
+        },
+        {
+          "SlideNumber": 12,
+          "Role": "Divider",
+          "PreviewText": "发电机"
+        },
+        {
+          "SlideNumber": 13,
+          "Role": "Content",
+          "PreviewText": "转子（线圈）与定子（磁体）"
+        },
+        {
+          "SlideNumber": 14,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 15,
+          "Role": "Video",
+          "PreviewText": "视频 / 导体做 / 切割磁感线运动 / 的 / 方向 / 改变时， / 感应电"
+        },
+        {
+          "SlideNumber": 16,
+          "Role": "Video",
+          "PreviewText": "视频 / 交流发电机"
+        },
+        {
+          "SlideNumber": 17,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 18,
+          "Role": "Video",
+          "PreviewText": "交流发电机 / 视频"
+        },
+        {
+          "SlideNumber": 19,
+          "Role": "Content",
+          "PreviewText": "+ / - / - / +"
+        },
+        {
+          "SlideNumber": 20,
+          "Role": "Video",
+          "PreviewText": "视频"
+        },
+        {
+          "SlideNumber": 21,
+          "Role": "Content",
+          "PreviewText": "______ / 机 / 发电 / ______ / 机 / 电动 / ____"
+        },
+        {
+          "SlideNumber": 22,
+          "Role": "Content",
+          "PreviewText": "下列图片中能说明发电机工作原理的是（　　） / D / A           "
+        },
+        {
+          "SlideNumber": 23,
+          "Role": "Divider",
+          "PreviewText": "话筒"
+        },
+        {
+          "SlideNumber": 24,
+          "Role": "Content",
+          "PreviewText": "话筒"
+        },
+        {
+          "SlideNumber": 25,
+          "Role": "Content",
+          "PreviewText": "话筒 / ______ / 能转化为 / ______ / 能 / 机械 / 电"
+        },
+        {
+          "SlideNumber": 26,
+          "Role": "Content",
+          "PreviewText": "______ / 能转化为 / ______ / 能 / 机械 / 电 / __"
+        },
+        {
+          "SlideNumber": 27,
+          "Role": "Content",
+          "PreviewText": "小结 / 1 / 、 / 感应电流的方向与导体的 / 运动方向 / 、 / 磁场"
+        },
+        {
+          "SlideNumber": 28,
+          "Role": "Divider",
+          "PreviewText": "拓展"
+        },
+        {
+          "SlideNumber": 29,
+          "Role": "Content",
+          "PreviewText": "感应电流的方向与导体的 / 运动方向 / 、 / 磁场方向 / 有关 / 交流电"
+        },
+        {
+          "SlideNumber": 30,
+          "Role": "End",
+          "PreviewText": "END / 1 / 、本系列课件允许在日常课堂上无限制使用， / 也可以无偿分发"
+        },
+        {
+          "SlideNumber": 31,
+          "Role": "Resource",
+          "PreviewText": "【 / 课件下载地址 / 】 / 百度网盘： / https://pan.bai"
+        },
+        {
+          "SlideNumber": 32,
+          "Role": "LinkHub",
+          "PreviewText": "网盘群： / 1 / 、百度网盘群：（当百度网盘的下载链接被禾*鞋后的下载方法）"
+        },
+        {
+          "SlideNumber": 33,
+          "Role": "Content",
+          "PreviewText": ""
+        }
+      ]
+    }
+  }
+}
