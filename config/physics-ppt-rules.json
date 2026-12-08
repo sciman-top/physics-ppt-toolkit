@@ -155,11 +155,12 @@
       "automationLevel": "AutoFix",
       "enabled": true,
       "scope": "ContentSlideOmmlRuns",
-      "targetState": "OMML 原生公式（a14:m//m:r）数学字体为 Cambria Math、中文角标为宋体且显式加粗（b=1）",
+      "targetState": "OMML 原生公式（a14:m//m:r）数学字体为 Cambria Math、中文角标为宋体、显式加粗（b=1）且不带 m:nor 普通文本标记",
       "allowedProperties": [
         "m:r/a:rPr/@b",
         "m:r/a:rPr/a:latin",
-        "m:r/a:rPr/a:ea"
+        "m:r/a:rPr/a:ea",
+        "m:r/m:rPr/m:nor"
       ],
       "exemptions": [
         "特殊页（封面/结尾/资源/网盘群）",

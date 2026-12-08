@@ -7,11 +7,24 @@ $script:FormulaColorHex = ''
 $script:FormulaSizeHundredths = 3200
 $script:FormulaEastAsianFontName = '宋体'
 
-$configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\physics-ppt-style.config.json'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$whitelistPath = Join-Path $repoRoot 'config\formula-lesson-whitelist.json'
+if (Test-Path -LiteralPath $whitelistPath) {
+    try {
+        $wlDoc = Get-Content -LiteralPath $whitelistPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($null -ne $wlDoc.formulaWhitelist) {
+            $script:FormulaWhitelist = @($wlDoc.formulaWhitelist)
+        }
+    } catch {
+        throw "Formula whitelist could not be loaded: $($_.Exception.Message)"
+    }
+}
+
+$configPath = Join-Path $repoRoot 'config\physics-ppt-style.config.json'
 if (Test-Path -LiteralPath $configPath) {
     try {
         $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($null -ne $config.formulaWhitelist) {
+        if ($script:FormulaWhitelist.Count -eq 0 -and $null -ne $config.PSObject.Properties['formulaWhitelist'] -and $null -ne $config.formulaWhitelist) {
             $script:FormulaWhitelist = @($config.formulaWhitelist)
         }
         $configuredFormulaColor = [string]$config.colors.formulaBlue
@@ -520,8 +533,10 @@ function New-RunProperties {
         [string]$Role = 'Variable',
         [bool]$IsScript = $false
     )
+    # m:nor ("normal text") is deliberately omitted to match Apply-FormulaOmmlForOle.ps1
+    # and the FORMULA.OMML.STYLE rule: omitting m:nor lets variables render with true
+    # math italics instead of plain normal-text italics.
     $mathRunProperties = New-Element -Document $Document -Prefix 'm' -Name 'rPr' -Namespace $script:NsM
-    $mathRunProperties.AppendChild((New-Element -Document $Document -Prefix 'm' -Name 'nor' -Namespace $script:NsM)) | Out-Null
 
     $rPr = New-Element -Document $Document -Prefix 'a' -Name 'rPr' -Namespace $script:NsA
     $isChinese = $Role -in @('Chinese', 'Text')
@@ -530,9 +545,9 @@ function New-RunProperties {
     $size = $script:FormulaSizeHundredths
     if ($IsScript) { $size = [Math]::Max(800, [int][Math]::Round($size * 0.72)) }
     $rPr.SetAttribute('sz', [string]$size)
-    # Candidate fragments must use the same regular-weight baseline as the
-    # apply-time style pass; bold Chinese subscripts inflate OLE tight boxes.
-    $rPr.SetAttribute('b', '0')
+    # Unified classroom-bold OMML convention across both OLE and whitelist writers
+    # (matches Apply-FormulaOmmlForOle.ps1 and FORMULA.OMML.STYLE).
+    $rPr.SetAttribute('b', '1')
     $rPr.SetAttribute('i', $(if ($Role -eq 'Variable') { '1' } else { '0' }))
 
     $solidFill = New-Element -Document $Document -Prefix 'a' -Name 'solidFill' -Namespace $script:NsA

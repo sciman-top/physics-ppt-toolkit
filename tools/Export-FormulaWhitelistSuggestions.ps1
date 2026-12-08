@@ -127,13 +127,21 @@ if (-not (Test-Path -LiteralPath $FormulaReviewCsv)) { throw "FormulaReviewCsv n
 if (-not (Test-Path -LiteralPath $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null }
 
 if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
-    $ConfigPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\physics-ppt-style.config.json'
+    $ConfigPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\formula-lesson-whitelist.json'
 }
 $ConfigPath = [System.IO.Path]::GetFullPath($ConfigPath)
 $whitelistRules = @()
 if (Test-Path -LiteralPath $ConfigPath) {
     $config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $whitelistRules = @($config.formulaWhitelist)
+    if ($null -ne $config.PSObject.Properties['formulaWhitelist'] -and $null -ne $config.formulaWhitelist) {
+        $whitelistRules = @($config.formulaWhitelist)
+    } else {
+        $siblingWhitelist = Join-Path (Split-Path -Parent $ConfigPath) 'formula-lesson-whitelist.json'
+        if (Test-Path -LiteralPath $siblingWhitelist) {
+            $wlDoc = Get-Content -LiteralPath $siblingWhitelist -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $wlDoc.formulaWhitelist) { $whitelistRules = @($wlDoc.formulaWhitelist) }
+        }
+    }
 }
 
 $rows = @(Import-Csv -LiteralPath $FormulaReviewCsv -Encoding UTF8)

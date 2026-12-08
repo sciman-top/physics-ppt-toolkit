@@ -269,4 +269,89 @@ public sealed class RefactorHardeningTests : IDisposable
         Assert.Equal("微软雅黑", s4.EastAsianFont);
         Assert.True(s4.Bold);
     }
+
+    [Fact]
+    public void OmmlFormulaStyleRule_DetectsAndFixes_NonBold_MNor_AndMissingARPr()
+    {
+        var dst = Path.Combine(_tempDir, "omml-fixed-runs.pptx");
+
+        var src = TestDeckBuilder.CreateMinimalDeck(_tempDir, "omml-bad-runs.pptx", (_, slidePart) =>
+        {
+            var spTree = slidePart.Slide.CommonSlideData!.ShapeTree!;
+            spTree.Append(TestDeckBuilder.CreateTextBox(2, "Title 1", "电功率公式", eaFont: "微软雅黑", sizeCentiPt: 4600, bold: true));
+            spTree.Append(TestDeckBuilder.CreateTextBox(4, "Body 1", "电功率表示电流做功的快慢，等于电功与时间之比，也等于电压与电流的乘积，国际单位为瓦特（W）。", eaFont: "微软雅黑", sizeCentiPt: 3200, bold: true));
+
+            // Inject a shape containing an a14:m OMML block with:
+            // 1) m:r carrying m:nor + b="0" (legacy whitelist writer defect)
+            // 2) m:r with no a:rPr at all
+            // 3) m:r already compliant (b="1", Cambria Math, no m:nor)
+            var ommlShapeXml = """
+                <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                      xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"
+                      xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
+                  <p:nvSpPr>
+                    <p:cNvPr id="3" name="FormulaBox"/>
+                    <p:cNvSpPr txBox="1"/>
+                    <p:nvPr/>
+                  </p:nvSpPr>
+                  <p:spPr>
+                    <a:xfrm><a:off x="914400" y="1828800"/><a:ext cx="4572000" cy="914400"/></a:xfrm>
+                    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                  </p:spPr>
+                  <p:txBody>
+                    <a:bodyPr/>
+                    <a:lstStyle/>
+                    <a:p>
+                      <mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+                        <mc:Choice Requires="a14">
+                          <a14:m>
+                            <m:oMathPara>
+                              <m:oMath>
+                                <m:r>
+                                  <m:rPr><m:nor/></m:rPr>
+                                  <a:rPr lang="en-US" sz="3600" b="0" i="1"><a:latin typeface="Cambria Math"/></a:rPr>
+                                  <m:t>P</m:t>
+                                </m:r>
+                                <m:r>
+                                  <m:t>=</m:t>
+                                </m:r>
+                                <m:r>
+                                  <m:rPr/>
+                                  <a:rPr lang="en-US" sz="3600" b="1" i="1"><a:latin typeface="Cambria Math"/></a:rPr>
+                                  <m:t>UI</m:t>
+                                </m:r>
+                              </m:oMath>
+                            </m:oMathPara>
+                          </a14:m>
+                        </mc:Choice>
+                      </mc:AlternateContent>
+                    </a:p>
+                  </p:txBody>
+                </p:sp>
+                """;
+            spTree.Append(new DocumentFormat.OpenXml.Presentation.Shape(ommlShapeXml));
+            slidePart.Slide.Append(new Transition { AdvanceOnClick = false });
+        });
+
+        var before = _engine.Lint(src);
+        var beforeOmml = before.Rules.Single(r => r.RuleId == "FORMULA.OMML.STYLE");
+        Assert.Equal(RuleStatus.Violated, beforeOmml.Status);
+        Assert.Contains(beforeOmml.Findings, f => f.Actual == "m:nor");
+        Assert.Contains(beforeOmml.Findings, f => f.Actual == "0");
+        Assert.Contains(beforeOmml.Findings, f => f.Actual == "(no explicit a:rPr)");
+
+        var apply = _engine.ApplyAndVerify(src, dst, new HashSet<string> { "FORMULA.OMML.STYLE" });
+        Assert.True(apply.VerificationPassed, string.Join(" | ", apply.InvariantCheck.Differences));
+        Assert.True(apply.InvariantCheck.Passed, string.Join(" | ", apply.InvariantCheck.Differences));
+        Assert.Equal(3, apply.AppliedChangeCount); // remove m:nor + set b=1 on P + create a:rPr/@b=1 on =
+
+        var after = _engine.Lint(dst);
+        Assert.Equal(RuleStatus.Compliant, after.Rules.Single(r => r.RuleId == "PACKAGE.OPENXML.VALID").Status);
+        Assert.Equal(RuleStatus.Compliant, after.Rules.Single(r => r.RuleId == "FORMULA.OMML.STYLE").Status);
+
+        // Verify idempotency: second plan produces 0 changes
+        var plan2 = _engine.Plan(dst, new HashSet<string> { "FORMULA.OMML.STYLE" });
+        Assert.Empty(plan2.Changes);
+    }
 }

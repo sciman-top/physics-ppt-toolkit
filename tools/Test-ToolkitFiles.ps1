@@ -51,6 +51,7 @@ $required = @(
     '.agents\skills\physics-ppt-visual-review\SKILL.md',
     '.agents\skills\physics-ppt-workflow\SKILL.md',
     'config\physics-ppt-style.config.json',
+    'config\formula-lesson-whitelist.json',
     'config\physics-symbols.json',
     'config\physics-ppt-rules.json',
     'config\corpus\slide-roles.json',
@@ -172,10 +173,14 @@ $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom
 
 if ($config.schemaVersion -ne 1) { throw "Unsupported config schemaVersion: $($config.schemaVersion)" }
 
-$requiredSections = @('fonts', 'fontSizes', 'colors', 'styleRules', 'formulaWhitelist', 'rules')
+$requiredSections = @('fonts', 'fontSizes', 'colors', 'styleRules', 'rules')
 foreach ($section in $requiredSections) {
     if ($null -eq $config.$section) { throw "Config missing required section: $section" }
 }
+$whitelistConfigPath = Join-Path $root 'config\formula-lesson-whitelist.json'
+$whitelistConfig = Get-Content -LiteralPath $whitelistConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([int]$whitelistConfig.schemaVersion -ne 1) { throw "Unsupported formula-lesson-whitelist.json schemaVersion: $($whitelistConfig.schemaVersion)" }
+if ($null -eq $whitelistConfig.formulaWhitelist) { throw 'formula-lesson-whitelist.json missing required section: formulaWhitelist' }
 
 $formulaProcessing = $config.PSObject.Properties['formulaProcessing']
 if ($null -eq $formulaProcessing -or $null -eq $formulaProcessing.Value) {
@@ -347,7 +352,7 @@ foreach ($goldSetSampleRow in $goldSetSampleRows) {
 }
 # WhitelistName is the live join key the OLE apply chain resolves against
 # config; a drifted name would only surface mid-batch as a failed conversion.
-$whitelistNames = @($config.formulaWhitelist | ForEach-Object { [string]$_.name })
+$whitelistNames = @($whitelistConfig.formulaWhitelist | ForEach-Object { [string]$_.name })
 foreach ($goldSetSampleRow in $goldSetSampleRows) {
     $goldSetWhitelistName = [string]$goldSetSampleRow.WhitelistName
     if (-not [string]::IsNullOrWhiteSpace($goldSetWhitelistName) -and $goldSetWhitelistName -notin $whitelistNames) {
@@ -512,9 +517,9 @@ if (($config.styleRules | Where-Object { $_.id -eq 'SLIDE.BACKGROUND' }).enabled
     throw 'Slide background normalization must remain disabled by default until a real visual baseline authorizes it.'
 }
 
-$formulaWhitelist = @($config.formulaWhitelist)
+$formulaWhitelist = @($whitelistConfig.formulaWhitelist)
 if ($formulaWhitelist.Count -eq 0) {
-    throw "Config formulaWhitelist must contain at least one formula rule"
+    throw "formula-lesson-whitelist.json formulaWhitelist must contain at least one formula rule"
 }
 
 foreach ($rule in $formulaWhitelist) {

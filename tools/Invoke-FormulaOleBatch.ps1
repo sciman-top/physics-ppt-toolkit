@@ -135,8 +135,18 @@ try {
     $toolHashBytes = [System.Text.Encoding]::UTF8.GetBytes(($toolHashMaterial -join '|'))
     $script:SignatureToolHash = ([System.BitConverter]::ToString($toolHashSha.ComputeHash($toolHashBytes)) -replace '-', '').ToLowerInvariant()
 } finally { $toolHashSha.Dispose() }
-$styleConfigPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\physics-ppt-style.config.json'
-$script:SignatureConfigHash = if (Test-Path -LiteralPath $styleConfigPath) { Get-FileSha256 -Path $styleConfigPath } else { 'no-config' }
+$repoConfigDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'config'
+$styleConfigPath = Join-Path $repoConfigDir 'physics-ppt-style.config.json'
+$whitelistConfigPath = Join-Path $repoConfigDir 'formula-lesson-whitelist.json'
+$configHashMaterial = @(
+    $(if (Test-Path -LiteralPath $styleConfigPath) { Get-FileSha256 -Path $styleConfigPath } else { 'no-style-config' }),
+    $(if (Test-Path -LiteralPath $whitelistConfigPath) { Get-FileSha256 -Path $whitelistConfigPath } else { 'no-whitelist-config' })
+)
+$configHashSha = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $configHashBytes = [System.Text.Encoding]::UTF8.GetBytes(($configHashMaterial -join '|'))
+    $script:SignatureConfigHash = ([System.BitConverter]::ToString($configHashSha.ComputeHash($configHashBytes)) -replace '-', '').ToLowerInvariant()
+} finally { $configHashSha.Dispose() }
 
 # --- rendered size fit -------------------------------------------------------
 # OMML display fractions are laid out by the renderer at roughly 2.24x the
@@ -1086,6 +1096,14 @@ try {
         }
     }
 
+    # --- step 11: unified PptKit terminal audit (shared with main workflow) ---
+    # Contract: PACKAGE.OPENXML.VALID & FORMULA.CARRIER.NO_ACTIVE_OLE are Error-level
+    # delivery blockers; FORMULA.OMML.STYLE is Warning-level (routed to reviewRuleIds).
+    $formulaTerminalRuleIds = @('PACKAGE.OPENXML.VALID', 'FORMULA.CARRIER.NO_ACTIVE_OLE', 'FORMULA.OMML.STYLE')
+    $pptkitLintJson = Join-Path $reportDir 'pptkit-terminal-lint.json'
+    $repoRootForLint = Split-Path -Parent $PSScriptRoot
+    $pptkitTerminalAudit = Invoke-PptKitTerminalAudit -PptxPath $outputPptx -RepoRoot $repoRootForLint -ReportJsonPath $pptkitLintJson -AllowOleFormulaCarriers:$false -RuleIds $formulaTerminalRuleIds
+
     # --- batch manifest ---
     $applyRows = @()
     if (Test-Path -LiteralPath $applyReport) {
@@ -1122,9 +1140,16 @@ try {
         $batchStatus = 'Failed'
         $writeBackAllowed = $false
         $batchNote = 'Nothing was replaced; the batch outputs were removed per the failed-batch contract. Investigate the mapping/apply reports before rerunning.'
+    } elseif (-not $pptkitTerminalAudit.passed) {
+        $batchStatus = 'Failed'
+        $writeBackAllowed = $false
+        $blockerText = if ($pptkitTerminalAudit.blockingRuleIds.Count -gt 0) { $pptkitTerminalAudit.blockingRuleIds -join ', ' } else { $pptkitTerminalAudit.error }
+        $batchNote = "PptKit terminal audit blocked delivery ($blockerText); see 00_检查报告/pptkit-terminal-lint.json."
     } elseif ($refusedCount -gt 0) {
         $batchStatus = 'Degraded'
         $batchNote = 'Some mapping rows were refused; see formula-ole-apply-report.csv for the per-row reasons before accepting this delivery.'
+    } elseif ($pptkitTerminalAudit.reviewRuleIds.Count -gt 0) {
+        $batchNote = "Passed Error gates; Warning-level review items require manual check ($($pptkitTerminalAudit.reviewRuleIds -join ', '))."
     }
     $manifest = [ordered]@{
         schemaVersion = 1
@@ -1159,6 +1184,7 @@ try {
             report = $collisionReport
             adjustedCount = $collisionAdjustedCount
         }
+        pptkitTerminalAudit = $pptkitTerminalAudit
         steps = $batchSteps.ToArray()
         writeBackAllowed = $writeBackAllowed
         note = $batchNote
@@ -1182,6 +1208,8 @@ try {
     $summaryLines.Add("- 行内字号校准：$($manifest.inlineSizeCalibration.appliedCount) 处（明细见 00_检查报告/formula-omml-inline-size-calibration.csv）") | Out-Null
     $summaryLines.Add("- 尺寸守卫：size-fit 收缩 $($manifest.sizeFit.appliedCount) 处（明细见 00_检查报告/formula-ole-size-fit-report.csv）") | Out-Null
     $summaryLines.Add("- 碰撞守卫：调整 $($manifest.collisionGuard.adjustedCount) 处（明细见 00_检查报告/formula-omml-collision-report.csv）") | Out-Null
+    $pptkitRuleSummary = (@($pptkitTerminalAudit.scopedOutcomes | ForEach-Object { "$($_.ruleId)=$($_.status)($($_.findingsCount))" }) -join '; ')
+    $summaryLines.Add("- PptKit 终态审计（统一口径：Error 阻断 / Warning 复核）：status=$($pptkitTerminalAudit.status)，passed=$($pptkitTerminalAudit.passed)；$pptkitRuleSummary（明细见 00_检查报告/pptkit-terminal-lint.json）") | Out-Null
     $summaryLines.Add("- GoldSet：$goldSetPath") | Out-Null
     $summaryLines.Add('- 交付物说明：`01_交付物/` 内与源件同名的 PPTX/PDF 为唯一正式交付物；检查报告与逐页审查在 `00_检查报告/`。') | Out-Null
     $summaryLines.Add('- 结构化清单：`00_检查报告/formula-ole-batch-manifest.json`（步骤收据与哈希绑定）。') | Out-Null

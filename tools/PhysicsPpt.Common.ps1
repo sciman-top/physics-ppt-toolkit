@@ -156,18 +156,33 @@ function Get-FormulaRuleValue {
 
 function Get-PhysicsPptFormulaWhitelist {
     <#
-      Load the configured formula whitelist from the repo style config.
+      Load the configured formula whitelist from config/formula-lesson-whitelist.json
+      (with fallback to legacy embedded formulaWhitelist in physics-ppt-style.config.json).
       Write-back scripts must re-validate every candidate against this at
       apply time; an empty result means nothing may be written.
     #>
-    $configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\physics-ppt-style.config.json'
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $whitelistPath = Join-Path $repoRoot 'config\formula-lesson-whitelist.json'
+    if (Test-Path -LiteralPath $whitelistPath) {
+        try {
+            $wlDoc = Get-Content -LiteralPath $whitelistPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $wlDoc.formulaWhitelist) {
+                return @($wlDoc.formulaWhitelist)
+            }
+        } catch {
+            Write-Warning "Formula whitelist file could not be loaded: $($_.Exception.Message)"
+            return @()
+        }
+    }
+
+    $configPath = Join-Path $repoRoot 'config\physics-ppt-style.config.json'
     if (-not (Test-Path -LiteralPath $configPath)) {
-        Write-Warning "Formula whitelist config not found: $configPath"
+        Write-Warning "Formula whitelist config not found: $whitelistPath"
         return @()
     }
     try {
         $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($null -eq $config.formulaWhitelist) { return @() }
+        if ($null -eq $config.PSObject.Properties['formulaWhitelist'] -or $null -eq $config.formulaWhitelist) { return @() }
         return @($config.formulaWhitelist)
     } catch {
         Write-Warning "Formula config could not be loaded: $($_.Exception.Message)"
@@ -2539,4 +2554,128 @@ function Get-PptxFormulaCarrierInventory {
         if ($null -ne $zipStream) { $zipStream.Dispose() }
     }
     return [pscustomobject]$inventory
+}
+
+function Invoke-PptKitTerminalAudit {
+    <#
+      Shared terminal PptKit lint gate for both Invoke-PhysicsPptWorkflow.ps1
+      and Invoke-FormulaOleBatch.ps1.
+      Pass/fail contract (AGENTS.md):
+        - Any Violated rule with Error-severity findings blocks delivery
+          (except FORMULA.CARRIER.NO_ACTIVE_OLE when -AllowOleFormulaCarriers is set).
+        - Warning-severity Violated rules (such as FORMULA.OMML.STYLE) are routed
+          to reviewRuleIds for human review rather than silently ignored or
+          mislabeled as hard Error blockers.
+        - Optional -RuleIds scopes blocking/review evaluation to a specific rule
+          subset (e.g., the 3 formula-batch rules) while still preserving the full
+          PptKit lint JSON report on disk.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$PptxPath,
+        [Parameter(Mandatory = $true)][string]$RepoRoot,
+        [Parameter(Mandatory = $true)][string]$ReportJsonPath,
+        [bool]$AllowOleFormulaCarriers = $false,
+        [string[]]$RuleIds = @()
+    )
+
+    $result = [ordered]@{
+        engine = 'PptKit.OpenXml'
+        pptxPath = $PptxPath
+        pptxSha256 = if (Test-Path -LiteralPath $PptxPath) { (Get-FileHash -LiteralPath $PptxPath -Algorithm SHA256).Hash.ToLowerInvariant() } else { $null }
+        status = 'Unavailable'
+        passed = $false
+        strictPassed = $false
+        compliantRules = 0
+        violatedRules = 0
+        notApplicableRules = 0
+        indeterminateRules = 0
+        approvedExceptionRules = 0
+        scopedRuleIds = @($RuleIds)
+        blockingRuleIds = @()
+        reviewRuleIds = @()
+        scopedOutcomes = @()
+        reportJson = $ReportJsonPath
+        error = ''
+    }
+
+    try {
+        if (-not (Test-Path -LiteralPath $PptxPath)) {
+            throw "Target PPTX not found for PptKit terminal audit: $PptxPath"
+        }
+        $reportParent = Split-Path -Parent $ReportJsonPath
+        if (-not [string]::IsNullOrWhiteSpace($reportParent) -and -not (Test-Path -LiteralPath $reportParent)) {
+            New-Item -ItemType Directory -Path $reportParent -Force | Out-Null
+        }
+
+        $dotnetCandidates = @(Get-DotNetCommandCandidates)
+        if ($dotnetCandidates.Count -eq 0) {
+            throw 'dotnet CLI not found; cannot run PptKit terminal audit.'
+        }
+        $dotnetExe = $dotnetCandidates[0]
+        $cliDll = Join-Path $RepoRoot 'src\PptKit.Cli\bin\Release\net10.0\pptkit.dll'
+        $cliProj = Join-Path $RepoRoot 'src\PptKit.Cli\PptKit.Cli.csproj'
+
+        if (Test-Path -LiteralPath $cliDll) {
+            $null = Invoke-NativeCommandWithEapGuard -FilePath $dotnetExe -Arguments @($cliDll, 'lint', '--input', $PptxPath, '--repo', $RepoRoot, '--json', $ReportJsonPath)
+        } elseif (Test-Path -LiteralPath $cliProj) {
+            $null = Invoke-NativeCommandWithEapGuard -FilePath $dotnetExe -Arguments @('run', '--project', $cliProj, '-c', 'Release', '--', 'lint', '--input', $PptxPath, '--repo', $RepoRoot, '--json', $ReportJsonPath)
+        } else {
+            throw "PptKit CLI project not found: $cliProj"
+        }
+
+        if (-not (Test-Path -LiteralPath $ReportJsonPath)) {
+            throw "PptKit lint exited ($LASTEXITCODE) without producing JSON report: $ReportJsonPath"
+        }
+
+        $parsed = Get-Content -LiteralPath $ReportJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $rulesProp = if ($parsed.PSObject.Properties['rules']) { $parsed.rules } else { $parsed.Rules }
+        $blockingIds = New-Object System.Collections.Generic.List[string]
+        $reviewIds = New-Object System.Collections.Generic.List[string]
+        $scopedOutcomes = New-Object System.Collections.Generic.List[object]
+        $hasScope = ($null -ne $RuleIds -and $RuleIds.Count -gt 0)
+
+        foreach ($ruleOutcome in @($rulesProp)) {
+            $ruleId = if ($ruleOutcome.PSObject.Properties['ruleId']) { [string]$ruleOutcome.ruleId } else { [string]$ruleOutcome.RuleId }
+            if ($hasScope -and ($RuleIds -notcontains $ruleId)) { continue }
+
+            $ruleStatus = if ($ruleOutcome.PSObject.Properties['status']) { [string]$ruleOutcome.status } else { [string]$ruleOutcome.Status }
+            $findingsProp = if ($ruleOutcome.PSObject.Properties['findings']) { @($ruleOutcome.findings) } else { @($ruleOutcome.Findings) }
+            $hasErrorFinding = @($findingsProp | Where-Object {
+                $sev = if ($_.PSObject.Properties['severity']) { [string]$_.severity } else { [string]$_.Severity }
+                $sev -eq 'Error'
+            }).Count -gt 0
+
+            $scopedOutcomes.Add([pscustomobject][ordered]@{
+                ruleId = $ruleId
+                status = $ruleStatus
+                findingsCount = $findingsProp.Count
+                hasErrorFinding = $hasErrorFinding
+            }) | Out-Null
+
+            if ($ruleStatus -ne 'Violated') { continue }
+            if ($hasErrorFinding -and -not ($AllowOleFormulaCarriers -and $ruleId -eq 'FORMULA.CARRIER.NO_ACTIVE_OLE')) {
+                $blockingIds.Add($ruleId) | Out-Null
+            } else {
+                $reviewIds.Add($ruleId) | Out-Null
+            }
+        }
+
+        $result.status = 'Completed'
+        $result.passed = ($blockingIds.Count -eq 0)
+        $result.strictPassed = [bool]$(if ($parsed.PSObject.Properties['strictPassed']) { $parsed.strictPassed } else { $parsed.StrictPassed })
+        $result.compliantRules = [int]$(if ($parsed.PSObject.Properties['compliantRules']) { $parsed.compliantRules } else { $parsed.CompliantRules })
+        $result.violatedRules = [int]$(if ($parsed.PSObject.Properties['violatedRules']) { $parsed.violatedRules } else { $parsed.ViolatedRules })
+        $result.notApplicableRules = [int]$(if ($parsed.PSObject.Properties['notApplicableRules']) { $parsed.notApplicableRules } else { $parsed.NotApplicableRules })
+        $result.indeterminateRules = [int]$(if ($parsed.PSObject.Properties['indeterminateRules']) { $parsed.indeterminateRules } else { $parsed.IndeterminateRules })
+        $result.approvedExceptionRules = [int]$(if ($parsed.PSObject.Properties['approvedExceptionRules']) { $parsed.approvedExceptionRules } else { $parsed.ApprovedExceptionRules })
+        $result.blockingRuleIds = @($blockingIds.ToArray())
+        $result.reviewRuleIds = @($reviewIds.ToArray())
+        $result.scopedOutcomes = @($scopedOutcomes.ToArray())
+    } catch {
+        $result.status = 'Error'
+        $result.passed = $false
+        $result.error = $_.Exception.Message
+    }
+
+    return [pscustomobject]$result
 }

@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "description": "Per-lesson physics formula whitelist extracted from physics-ppt-style.config.json (Stage 5 contract unification).",
+  "formulaWhitelist": [
+    {
+      "name": "功",
+      "sourcePattern": "^W=F[∙·*×]?s$",
+      "targetUnicodeMath": "W=Fs",
+      "targetTex": "W=Fs",
+      "note": "机械功基本公式；初中课件默认保留教材常见的隐式乘法写法。"
+    },
+    {
+      "name": "总功",
+      "sourcePattern": "^W总=F[∙·*×]?s$",
+      "targetUnicodeMath": "W_总=Fs",
+      "targetTex": "W_{\\text{总}}=Fs",
+      "note": "总功常用式；中文角标按下标处理，保留 Fs 隐式乘法。"
+    },
+    {
+      "name": "有用功",
+      "sourcePattern": "^W有=G物h$",
+      "targetUnicodeMath": "W_有=G_物h",
+      "targetTex": "W_{\\text{有}}=G_{\\text{物}}h",
+      "note": "有用功常用式；中文角标按下标处理，不强制插入乘点。"
+    },
+    {
+      "name": "额外功",
+      "sourcePattern": "^W额=W总-W有$",
+      "targetUnicodeMath": "W_额=W_总-W_有",
+      "targetTex": "W_{\\text{额}}=W_{\\text{总}}-W_{\\text{有}}",
+      "note": "额外功关系式；中文角标按下标处理。"
+    },
+    {
+      "name": "功率",
+      "sourcePattern": "^P=W/t$",
+      "targetUnicodeMath": "P=W/t",
+      "targetTex": "P=\\frac{W}{t}",
+      "note": "功率定义式，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "机械效率",
+      "sourcePattern": "^η=W有/W总$",
+      "targetUnicodeMath": "η=W_有/W_总",
+      "targetTex": "\\eta=\\frac{W_{\\text{有}}}{W_{\\text{总}}}",
+      "note": "机械效率常用式；中文角标按下标处理，同时保留隐式乘法等初中课件写法。"
+    },
+    {
+      "name": "欧姆定律电流",
+      "sourcePattern": "^I=U/R$",
+      "targetUnicodeMath": "I=U/R",
+      "targetTex": "I=\\frac{U}{R}",
+      "note": "欧姆定律，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "欧姆定律电阻",
+      "sourcePattern": "^R=U/I$",
+      "targetUnicodeMath": "R=U/I",
+      "targetTex": "R=\\frac{U}{I}",
+      "note": "欧姆定律变形式，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "速度",
+      "sourcePattern": "^v=s/t$",
+      "targetUnicodeMath": "v=s/t",
+      "targetTex": "v=\\frac{s}{t}",
+      "note": "速度定义式，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "压强",
+      "sourcePattern": "^p=F/S$",
+      "targetUnicodeMath": "p=F/S",
+      "targetTex": "p=\\frac{F}{S}",
+      "note": "压强定义式，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "密度",
+      "sourcePattern": "^ρ=m/V$",
+      "targetUnicodeMath": "ρ=m/V",
+      "targetTex": "\\rho=\\frac{m}{V}",
+      "note": "密度定义式，适合人工确认后转换为上下分式。"
+    },
+    {
+      "name": "比热容热量式",
+      "sourcePattern": "^Q=cmΔt$",
+      "targetUnicodeMath": "Q=cmΔt",
+      "targetTex": "Q=cm\\Delta t",
+      "note": "比热容基本公式；来源：13.3比热容 OLE 公式清单 idx11。"
+    },
+    {
+      "name": "吸热公式",
+      "sourcePattern": "^Q吸=cmΔt$",
+      "targetUnicodeMath": "Q_吸=cmΔt",
+      "targetTex": "Q_{\\text{吸}}=cm\\Delta t",
+      "note": "吸热量公式，中文角标按下标处理；来源：13.3比热容 OLE 清单 idx1。"
+    },
+    {
+      "name": "放热公式",
+      "sourcePattern": "^Q放=cmΔt$",
+      "targetUnicodeMath": "Q_放=cmΔt",
+      "targetTex": "Q_{\\text{放}}=cm\\Delta t",
+      "note": "放热量公式，中文角标按下标处理；来源：13.3比热容 OLE 清单 idx2。"
+    },
+    {
+      "name": "燃料与水的热量关系",
+      "sourcePattern": "^Q放=Q吸=cmΔt$",
+      "targetUnicodeMath": "Q_放=Q_吸=cmΔt",
+      "targetTex": "Q_{\\text{放}}=Q_{\\text{吸}}=cm\\Delta t",
+      "note": "14.1燃料实验页的 GoldSet 候选；只有 OLE 组合同步通过视觉与结构门禁后才允许转换。"
+    },
+    {
+      "name": "燃料放热量公式",
+      "sourcePattern": "^Q放=qm$",
+      "targetUnicodeMath": "Q_放=qm",
+      "targetTex": "Q_{\\text{放}}=qm",
+      "note": "燃料热值关系式；中文角标按下标处理，适用于 14.1 样本的审定 OLE。"
+    },
+    {
+      "name": "燃料燃烧效率",
+      "sourcePattern": "^η=Q吸/Q放$",
+      "targetUnicodeMath": "η=Q_吸/Q_放",
+      "targetTex": "\\eta=\\frac{Q_{\\text{吸}}}{Q_{\\text{放}}}",
+      "note": "燃烧效率定义式；分母分子必须保持教材语义，适用于审定 OLE。"
+    },
+    {
+      "name": "热机效率定义式",
+      "sourcePattern": "^η=W有/Q放$",
+      "targetUnicodeMath": "η=W_有/Q_放",
+      "targetTex": "\\eta=\\frac{W_{\\text{有}}}{Q_{\\text{放}}}",
+      "note": "热机效率定义式（有用功/燃料完全燃烧放出的热量）；来源：14.2热机 slide26 顶部主式 OLE（s26-sh3）。"
+    },
+    {
+      "name": "气体燃料放热量公式",
+      "sourcePattern": "^Q放=qV$",
+      "targetUnicodeMath": "Q_放=qV",
+      "targetTex": "Q_{\\text{放}}=qV",
+      "note": "气体燃料放热关系式（热值 q 按体积 J/m³）；来源：14.2热机 slide26 括号组 OLE（s26-sh9）。"
+    },
+    {
+      "name": "吸热关系括号式",
+      "sourcePattern": "^\\(Q吸=cmΔt\\)$",
+      "targetUnicodeMath": "(Q_吸=cmΔt)",
+      "targetTex": "(Q_{\\text{吸}}=cm\\Delta t)",
+      "note": "效率页括号说明式；括号属于公式内容，转换时必须保留。"
+    },
+    {
+      "name": "放热关系括号式",
+      "sourcePattern": "^\\(Q放=qm\\)$",
+      "targetUnicodeMath": "(Q_放=qm)",
+      "targetTex": "(Q_{\\text{放}}=qm)",
+      "note": "效率页括号说明式；括号属于公式内容，转换时必须保留。"
+    },
+    {
+      "name": "放热量符号",
+      "sourcePattern": "^Q放$",
+      "targetUnicodeMath": "Q_放",
+      "targetTex": "Q_{\\text{放}}",
+      "note": "图示中的放热量符号；仅在独立 OLE 且边界复核通过时转换。"
+    },
+    {
+      "name": "吸热量等号片段",
+      "sourcePattern": "^=Q吸$",
+      "targetUnicodeMath": "=Q_吸",
+      "targetTex": "=Q_{\\text{吸}}",
+      "note": "14.1第6页同一条等式中的第二个 Equation.DSMT4 分段；仅在对应 GoldSet 证据中转换。"
+    },
+    {
+      "name": "热量乘积等号片段",
+      "sourcePattern": "^=cmΔt$",
+      "targetUnicodeMath": "=cmΔt",
+      "targetTex": "=cm\\Delta t",
+      "note": "14.1第6页同一条等式中的第三个 Equation.DSMT4 分段；仅在对应 GoldSet 证据中转换。"
+    },
+    {
+      "name": "吸热公式左半段",
+      "sourcePattern": "^Q吸=$",
+      "targetUnicodeMath": "Q_吸=",
+      "targetTex": "Q_{\\text{吸}}=",
+      "note": "吸热公式接数值代入的左半段 OLE；来源：13.3比热容 OLE 清单 idx3（保留原形状 id 以延续动画）。"
+    },
+    {
+      "name": "乘积带等号右半段",
+      "sourcePattern": "^cmΔt=$",
+      "targetUnicodeMath": "cmΔt=",
+      "targetTex": "cm\\Delta t=",
+      "note": "吸热公式接数值代入的右半段 OLE；来源：13.3比热容 OLE 清单 idx4。"
+    },
+    {
+      "name": "比热容定义式",
+      "sourcePattern": "^c=Q/mΔt$",
+      "targetUnicodeMath": "c=Q/mΔt",
+      "targetTex": "c=\\frac{Q}{m\\Delta t}",
+      "note": "比热容定义式（分式）；来源：13.3比热容 OLE 清单 idx9。"
+    },
+    {
+      "name": "比热容吸热定义式",
+      "sourcePattern": "^c=Q吸/mΔt$",
+      "targetUnicodeMath": "c=Q_吸/mΔt",
+      "targetTex": "c=\\frac{Q_{\\text{吸}}}{m\\Delta t}",
+      "note": "吸热版比热容定义式（分式）；来源：13.3比热容 OLE 清单 idx15。"
+    },
+    {
+      "name": "质量变形式",
+      "sourcePattern": "^m=Q/cΔt$",
+      "targetUnicodeMath": "m=Q/cΔt",
+      "targetTex": "m=\\frac{Q}{c\\Delta t}",
+      "note": "质量变形式（分式）；来源：13.3比热容 OLE 清单 idx10。"
+    },
+    {
+      "name": "温差变形式",
+      "sourcePattern": "^Δt=Q/cm$",
+      "targetUnicodeMath": "Δt=Q/cm",
+      "targetTex": "\\Delta t=\\frac{Q}{cm}",
+      "note": "温差变形式（分式）；来源：13.3比热容 OLE 清单 idx12。"
+    },
+    {
+      "name": "吸热温差式",
+      "sourcePattern": "^Δt=Q吸/cm$",
+      "targetUnicodeMath": "Δt=Q_吸/cm",
+      "targetTex": "\\Delta t=\\frac{Q_{\\text{吸}}}{cm}",
+      "note": "吸热温差式（分式）；来源：13.3比热容 OLE 清单 idx13。"
+    },
+    {
+      "name": "放热温差式",
+      "sourcePattern": "^Δt=Q放/cm$",
+      "targetUnicodeMath": "Δt=Q_放/cm",
+      "targetTex": "\\Delta t=\\frac{Q_{\\text{放}}}{cm}",
+      "note": "放热温差式（分式）；本批 OLE 清单未命中，供文本链与后续批次复用。"
+    },
+    {
+      "name": "四分之一",
+      "sourcePattern": "^1/4$",
+      "targetUnicodeMath": "1/4",
+      "targetTex": "\\frac{1}{4}",
+      "note": "独立数值分式；来源：13.3比热容 OLE 清单 idx14（红色）。"
+    },
+    {
+      "name": "放热量符号带等号",
+      "sourcePattern": "^Q放=$",
+      "targetUnicodeMath": "Q_放=",
+      "targetTex": "Q_{\\text{放}}=",
+      "note": "放热量符号接等号的左半段 OLE；来源：14.1燃料 OLE 清单 slide6。"
+    },
+    {
+      "name": "乘积式",
+      "sourcePattern": "^cmΔt$",
+      "targetUnicodeMath": "cmΔt",
+      "targetTex": "cm\\Delta t",
+      "note": "cmΔt 乘积式 OLE；来源：14.1燃料 OLE 清单 slide6。"
+    },
+    {
+      "name": "放热代入链460J",
+      "sourcePattern": "^Q放=cmΔt=0\\.46×10³J/\\(kg·℃\\)×2×10⁻³kg×500℃=460J$",
+      "targetUnicodeMath": "Q_放=cmΔt=0.46×10^(3)J\\/(kg·℃)×2×10^(-3)kg×500℃=460J",
+      "targetTex": "Q_{\\text{放}}=cm\\Delta t=0.46\\times10^{3}\\text{J}/(\\text{kg}\\cdot℃)\\times2\\times10^{-3}\\text{kg}\\times500℃=460\\text{J}",
+      "note": "铝块放热数值代入链；来源：13.3 v17 遗留 OLE 清单 idx6（slide13 裁剪图，judge 定稿）。"
+    },
+    {
+      "name": "温差代入链500℃",
+      "sourcePattern": "^Δt=520℃[-−]20℃=500℃$",
+      "targetUnicodeMath": "Δt=520℃-20℃=500℃",
+      "targetTex": "\\Delta t=520℃-20℃=500℃",
+      "note": "温差数值代入链；来源：13.3 v17 遗留 OLE 清单 idx7（slide13 裁剪图，judge 定稿）。"
+    },
+    {
+      "name": "质量代入链2g",
+      "sourcePattern": "^m=2g=2×10⁻³kg$",
+      "targetUnicodeMath": "m=2g=2×10^(-3)kg",
+      "targetTex": "m=2\\text{g}=2\\times10^{-3}\\text{kg}",
+      "note": "质量单位变换单位代入链；来源：13.3 v17 遗留 OLE 清单 idx8（slide13 裁剪图，judge 定稿）。"
+    },
+    {
+      "name": "吸热代入链4.2×10⁶J",
+      "sourcePattern": "^Q吸=cmΔt=4\\.2×10³J/\\(kg[·•]℃\\)×50kg×20℃=4\\.2×10⁶J$",
+      "targetUnicodeMath": "Q_吸=cmΔt=4.2×10^(3)J\\/(kg·℃)×50kg×20℃=4.2×10^(6)J",
+      "targetTex": "Q_{\\text{吸}}=cm\\Delta t=4.2\\times10^{3}\\text{J}/(\\text{kg}\\cdot℃)\\times50\\text{kg}\\times20℃=4.2\\times10^{6}\\text{J}",
+      "note": "水吸热数值代入链；来源：13.3 v17 遗留 OLE 清单 idx16（slide29 裁剪图，judge 定稿；源图乘点为 •，canonical 归一为 ·）。"
+    },
+    {
+      "name": "温差代入链20℃",
+      "sourcePattern": "^Δt=40℃[-−]20℃=20℃$",
+      "targetUnicodeMath": "Δt=40℃-20℃=20℃",
+      "targetTex": "\\Delta t=40℃-20℃=20℃",
+      "note": "温差数值代入链；来源：13.3 v17 遗留 OLE 清单 idx17（slide29 裁剪图，judge 定稿）。"
+    },
+    {
+      "name": "电功率时间变形式",
+      "sourcePattern": "^t=W/P$",
+      "targetUnicodeMath": "t=W/P",
+      "targetTex": "t=\\frac{W}{P}",
+      "note": "电功率公式时间变形式；来源：18.2电功率 OLE slide4/12（蓝色大分式）。"
+    },
+    {
+      "name": "电功公式",
+      "sourcePattern": "^W=Pt$",
+      "targetUnicodeMath": "W=Pt",
+      "targetTex": "W=Pt",
+      "note": "电功定义式（W=Pt）；来源：18.2电功率 OLE slide4/9/12（蓝色线性式）。"
+    },
+    {
+      "name": "电功率公式",
+      "sourcePattern": "^P=UI$",
+      "targetUnicodeMath": "P=UI",
+      "targetTex": "P=UI",
+      "note": "电功率核心式（P=UI）；来源：18.2电功率 OLE slide15（蓝色）。"
+    },
+    {
+      "name": "电功率定义代入段",
+      "sourcePattern": "^P=W/t=$",
+      "targetUnicodeMath": "P=W/t=",
+      "targetTex": "P=\\frac{W}{t}=",
+      "note": "电功率定义式接等号的推导链左段；来源：18.2电功率 OLE slide15（蓝色大分式）。"
+    },
+    {
+      "name": "电功率代换代入段",
+      "sourcePattern": "^UIt/t=$",
+      "targetUnicodeMath": "UIt/t=",
+      "targetTex": "\\frac{UIt}{t}=",
+      "note": "W=UIt 代入后的约分中间段；来源：18.2电功率 OLE slide15（黑色大分式）。"
+    },
+    {
+      "name": "电压电流乘积片段",
+      "sourcePattern": "^UI$",
+      "targetUnicodeMath": "UI",
+      "targetTex": "UI",
+      "note": "UI 乘积片段（推导链尾段）；来源：18.2电功率 OLE slide15（黑色）。"
+    },
+    {
+      "name": "实际额定功率比段",
+      "sourcePattern": "^P实/P额=$",
+      "targetUnicodeMath": "P_实/P_额=",
+      "targetTex": "\\frac{P_{\\text{实}}}{P_{\\text{额}}}=",
+      "note": "实际功率与额定功率比值左段；来源：18.2电功率 OLE slide37（黑字红下标）。"
+    },
+    {
+      "name": "等号四分之一",
+      "sourcePattern": "^=1/4$",
+      "targetUnicodeMath": "=1/4",
+      "targetTex": "=\\frac{1}{4}",
+      "note": "接等号的四分之一片段；来源：18.2电功率 OLE slide37（红色）。"
+    },
+    {
+      "name": "实际电流代入链",
+      "sourcePattern": "^I实=U实/R=110V/55Ω=2A$",
+      "targetUnicodeMath": "I_实=U_实/R=110V/55Ω=2A",
+      "targetTex": "I_{\\text{实}}=\\frac{U_{\\text{实}}}{R}=\\frac{110\\text{V}}{55\\Omega}=2\\text{A}",
+      "note": "实际电流数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
+    },
+    {
+      "name": "实际电功率代入链",
+      "sourcePattern": "^P实=U实I实=110V×2A=220W$",
+      "targetUnicodeMath": "P_实=U_实I_实=110V×2A=220W",
+      "targetTex": "P_{\\text{实}}=U_{\\text{实}}I_{\\text{实}}=110\\text{V}\\times2\\text{A}=220\\text{W}",
+      "note": "实际电功率数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
+    },
+    {
+      "name": "额定电流代入链",
+      "sourcePattern": "^I额=P额/U额=880W/220V=4A$",
+      "targetUnicodeMath": "I_额=P_额/U_额=880W/220V=4A",
+      "targetTex": "I_{\\text{额}}=\\frac{P_{\\text{额}}}{U_{\\text{额}}}=\\frac{880\\text{W}}{220\\text{V}}=4\\text{A}",
+      "note": "额定电流数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
+    },
+    {
+      "name": "额定电阻代入链",
+      "sourcePattern": "^R=U额/I额=220V/4A=55Ω$",
+      "targetUnicodeMath": "R=U_额/I_额=220V/4A=55Ω",
+      "targetTex": "R=\\frac{U_{\\text{额}}}{I_{\\text{额}}}=\\frac{220\\text{V}}{4\\text{A}}=55\\Omega",
+      "note": "额定电阻数值代入链；来源：18.2电功率 OLE slide37（蓝字红下标）。"
+    },
+    {
+      "name": "电阻数值代入链6V0.3A",
+      "sourcePattern": "^R=U/I=6V/0\\.3A=20Ω$",
+      "targetUnicodeMath": "R=U/I=6V/0.3A=20Ω",
+      "targetTex": "R=\\frac{U}{I}=\\frac{6\\text{V}}{0.3\\text{A}}=20\\Omega",
+      "note": "电阻数值代入链；来源：16.3电阻、欧姆定律 Picture slide20（用户确认晋升，公式位图转原生）。"
+    },
+    {
+      "name": "电阻数值代入链2.4V0.4A",
+      "sourcePattern": "^R=U/I=2\\.4V/0\\.4A=6Ω$",
+      "targetUnicodeMath": "R=U/I=2.4V/0.4A=6Ω",
+      "targetTex": "R=\\frac{U}{I}=\\frac{2.4\\text{V}}{0.4\\text{A}}=6\\Omega",
+      "note": "电阻数值代入链；来源：17.3电阻的测量 OLE slide17（红色；2026-11-05 自主授权批次晋升，裁剪图+整页图证据，独立判官定稿）。"
+    },
+    {
+      "name": "电阻数值代入链0.0165V0.3A",
+      "sourcePattern": "^R=U/I=0\\.0165V/0\\.3A=0\\.055Ω$",
+      "targetUnicodeMath": "R=U/I=0.0165V/0.3A=0.055Ω",
+      "targetTex": "R=\\frac{U}{I}=\\frac{0.0165\\text{V}}{0.3\\text{A}}=0.055\\Omega",
+      "note": "电阻数值代入链；来源：17.3电阻的测量 OLE slide27（黑色；2026-11-05 自主授权批次晋升）。"
+    },
+    {
+      "name": "电阻数值代入链220V5A",
+      "sourcePattern": "^R=U/I=220V/5A=44Ω$",
+      "targetUnicodeMath": "R=U/I=220V/5A=44Ω",
+      "targetTex": "R=\\frac{U}{I}=\\frac{220\\text{V}}{5\\text{A}}=44\\Omega",
+      "note": "电阻数值代入链；来源：18.2电功率 OLE slide16（红色主式蓝色下标；2026-11-27 用户授权批次晋升，裁剪图+整页图证据）。"
+    },
+    {
+      "name": "并联支路电流式",
+      "sourcePattern": "^I_1=U_1/R_1$",
+      "targetUnicodeMath": "I_1=U_1/R_1",
+      "targetTex": "I_1=\\frac{U_1}{R_1}",
+      "note": "并联支路欧姆定律式；来源：17.4欧姆定律应用 OLE slide14（品红；2026-11-05 自主授权批次晋升）。"
+    },
+    {
+      "name": "串联等流式",
+      "sourcePattern": "^I=I1=I2$",
+      "targetUnicodeMath": "I=I_1=I_2",
+      "targetTex": "I=I_1=I_2",
+      "note": "串联电路等流关系；来源：17.4欧姆定律应用 文本公式 slide3/5（2026-11-05 用户验收要求文本公式转原生）。"
+    },
+    {
+      "name": "串联分压式",
+      "sourcePattern": "^U=U1\\+U2$",
+      "targetUnicodeMath": "U=U_1+U_2",
+      "targetTex": "U=U_1+U_2",
+      "note": "串联电路分压关系；来源：17.4欧姆定律应用 文本公式 slide3/5（2026-11-05 用户验收要求）。"
+    },
+    {
+      "name": "并联等压式",
+      "sourcePattern": "^U=U1=U2$",
+      "targetUnicodeMath": "U=U_1=U_2",
+      "targetTex": "U=U_1=U_2",
+      "note": "并联电路等压关系；来源：17.4欧姆定律应用 文本公式 slide3/5（2026-11-05 用户验收要求）。"
+    },
+    {
+      "name": "并联分流式",
+      "sourcePattern": "^I=I1\\+I2$",
+      "targetUnicodeMath": "I=I_1+I_2",
+      "targetTex": "I=I_1+I_2",
+      "note": "并联电路分流关系；来源：17.4欧姆定律应用 文本公式 slide3/5（2026-11-05 用户验收要求）。"
+    },
+    {
+      "name": "串联总电阻式",
+      "sourcePattern": "^R=R1\\+R2$",
+      "targetUnicodeMath": "R=R_1+R_2",
+      "targetTex": "R=R_1+R_2",
+      "note": "串联电路总电阻；来源：17.4欧姆定律应用 文本公式 slide7/8（2026-11-05 用户验收要求）。"
+    },
+    {
+      "name": "电阻数值代入链3V0.49A",
+      "sourcePattern": "^U/I=3V/0\\.49A=6\\.1Ω$",
+      "targetUnicodeMath": "U/I=3V/0.49A=6.1Ω",
+      "targetTex": "\\frac{U}{I}=\\frac{3\\text{V}}{0.49\\text{A}}=6.1\\Omega",
+      "note": "电阻数值代入链；来源：17.4欧姆定律应用 OLE slide13（本体不含 R=——R= 为相邻独立红色小形状 sh6；红 U/I 分式+黑结果，AccentTokens 双色保留；2026-11-05 用户验收要求转原生）。"
+    },
+    {
+      "name": "电阻数值代入链3V0.24A",
+      "sourcePattern": "^U/I=3V/0\\.24A=12\\.5Ω$",
+      "targetUnicodeMath": "U/I=3V/0.24A=12.5Ω",
+      "targetTex": "\\frac{U}{I}=\\frac{3\\text{V}}{0.24\\text{A}}=12.5\\Omega",
+      "note": "电阻数值代入链；来源：17.4欧姆定律应用 OLE slide5（红 U/I 分式+黑结果，AccentTokens 双色保留；2026-11-05 用户验收要求转原生）。"
+    },
+    {
+      "name": "效率前缀式",
+      "sourcePattern": "^η=$",
+      "targetUnicodeMath": "η=",
+      "targetTex": "η=",
+      "note": "效率符号前缀残段（后续分式在相邻对象）；来源：17.1 OLE slide22、17.3 OLE slide14（品红；2026-11-05 统一转原生口径）。"
+    },
+    {
+      "name": "电阻前缀式",
+      "sourcePattern": "^R=$",
+      "targetUnicodeMath": "R=",
+      "targetTex": "R=",
+      "note": "电阻符号前缀残段（等号后内容在相邻对象）；来源：17.4 OLE slide5/13（红色；2026-11-05 统一转原生口径）。"
+    },
+    {
+      "name": "数值分式1/100",
+      "sourcePattern": "^1/100$",
+      "targetUnicodeMath": "1/100",
+      "targetTex": "\\frac{1}{100}",
+      "note": "数值分式；来源：17.4欧姆定律应用 OLE slide11（红色；2026-11-05 统一转原生口径）。"
+    },
+    {
+      "name": "数值分式1/300",
+      "sourcePattern": "^1/300$",
+      "targetUnicodeMath": "1/300",
+      "targetTex": "\\frac{1}{300}",
+      "note": "数值分式；来源：17.4欧姆定律应用 OLE slide19（红色；2026-11-05 统一转原生口径）。"
+    },
+    {
+      "name": "光电效率式",
+      "sourcePattern": "^光能/电能≈10%$",
+      "targetUnicodeMath": "光能/电能≈10%",
+      "targetTex": "\\frac{\\text{光能}}{\\text{电能}}≈10\\%",
+      "note": "光电转换效率分式；来源：17.3电阻的测量 OLE slide14（黑色；2026-11-05 统一转原生口径）。"
+    },
+    {
+      "name": "电流数值代入式0.3A",
+      "sourcePattern": "^I=0\\.3A$",
+      "targetUnicodeMath": "I=0.3A",
+      "targetTex": "I=0.3\\text{A}",
+      "note": "电流数值代入式；来源：15.4电流的测量 OLE slide5（黑色斜体）。"
+    },
+    {
+      "name": "电压数值代入式1.5V",
+      "sourcePattern": "^U=1\\.5V$",
+      "targetUnicodeMath": "U=1.5V",
+      "targetTex": "U=1.5\\text{V}",
+      "note": "电压数值代入式；来源：16.1电压 OLE slide8（黑色斜体，标题区）。"
+    }
+  ]
+}

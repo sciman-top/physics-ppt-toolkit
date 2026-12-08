@@ -413,18 +413,29 @@ public sealed class FormulaOmmlStyleRule : IPptRule
                     if (string.IsNullOrWhiteSpace(text)) continue;
 
                     discovered++;
+                    inspected++;
+
+                    var mNor = mRun.Element(OpenXmlNamespaces.M + "rPr")?.Element(OpenXmlNamespaces.M + "nor");
+                    if (mNor is not null)
+                    {
+                        findings.Add(new RuleFinding(
+                            RuleId, slide.SlideNumber, shapeName, shapeId,
+                            RuleStatus.Violated, FindingSeverity.Warning,
+                            "(no m:nor)", "m:nor",
+                            $"OMML run '{text.Trim()}' carries m:nor (normal text mode), which disables true math italic styling."));
+                    }
+
                     var aRPr = mRun.Element(OpenXmlNamespaces.A + "rPr");
                     if (aRPr is null)
                     {
                         findings.Add(new RuleFinding(
                             RuleId, slide.SlideNumber, shapeName, shapeId,
-                            RuleStatus.Indeterminate, FindingSeverity.Info,
-                            $"{expectedMathFont} / b=1", "(no explicit a:rPr on m:r)",
-                            $"OMML run '{text.Trim()}' has no explicit a:rPr; verify rendered formula font and bold weight."));
+                            RuleStatus.Violated, FindingSeverity.Warning,
+                            "b=1 (classroom bold OMML)", "(no explicit a:rPr)",
+                            $"OMML run '{text.Trim()}' has no explicit a:rPr (defaults to non-bold)."));
                         continue;
                     }
 
-                    inspected++;
                     var boldAttr = aRPr.Attribute("b")?.Value;
                     var isBold = string.Equals(boldAttr, "1", StringComparison.Ordinal)
                               || string.Equals(boldAttr, "true", StringComparison.OrdinalIgnoreCase);
@@ -496,8 +507,24 @@ public sealed class FormulaOmmlStyleRule : IPptRule
                     var text = mRun.Element(OpenXmlNamespaces.M + "t")?.Value;
                     if (string.IsNullOrWhiteSpace(text)) continue;
 
+                    var mNor = mRun.Element(OpenXmlNamespaces.M + "rPr")?.Element(OpenXmlNamespaces.M + "nor");
+                    if (mNor is not null)
+                    {
+                        changes.Add(new PlannedChange(
+                            RuleId, slide.SlideNumber, shapeId, shapeName, mIdx, rIdx,
+                            "m:r/m:rPr/m:nor", "present", "(removed)",
+                            $"Remove m:nor from OMML run '{text.Trim()}'."));
+                    }
+
                     var aRPr = mRun.Element(OpenXmlNamespaces.A + "rPr");
-                    if (aRPr is null) continue;
+                    if (aRPr is null)
+                    {
+                        changes.Add(new PlannedChange(
+                            RuleId, slide.SlideNumber, shapeId, shapeName, mIdx, rIdx,
+                            "m:r/a:rPr/@b", "(no a:rPr)", "1",
+                            $"Create a:rPr and set bold on OMML run '{text.Trim()}'."));
+                        continue;
+                    }
 
                     var boldAttr = aRPr.Attribute("b")?.Value;
                     var isBold = string.Equals(boldAttr, "1", StringComparison.Ordinal)
@@ -562,7 +589,29 @@ public sealed class FormulaOmmlStyleRule : IPptRule
                 var mRuns = mathBlocks[ch.ParagraphIndex.Value].Descendants(OpenXmlNamespaces.M + "r").ToList();
                 if (ch.RunIndex >= mRuns.Count) continue;
 
-                var aRPr = mRuns[ch.RunIndex.Value].Element(OpenXmlNamespaces.A + "rPr");
+                var mRun = mRuns[ch.RunIndex.Value];
+                if (ch.Property == "m:r/m:rPr/m:nor")
+                {
+                    var mNor = mRun.Element(OpenXmlNamespaces.M + "rPr")?.Element(OpenXmlNamespaces.M + "nor");
+                    if (mNor is not null)
+                    {
+                        mNor.Remove();
+                        changed = true;
+                        applied++;
+                    }
+                    continue;
+                }
+
+                var aRPr = mRun.Element(OpenXmlNamespaces.A + "rPr");
+                if (aRPr is null && ch.Property == "m:r/a:rPr/@b")
+                {
+                    aRPr = new XElement(OpenXmlNamespaces.A + "rPr");
+                    var mRPr = mRun.Element(OpenXmlNamespaces.M + "rPr");
+                    if (mRPr is not null)
+                        mRPr.AddAfterSelf(aRPr);
+                    else
+                        mRun.AddFirst(aRPr);
+                }
                 if (aRPr is null) continue;
 
                 if (ch.Property == "m:r/a:rPr/@b")

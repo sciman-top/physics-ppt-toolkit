@@ -3181,70 +3181,26 @@ function Invoke-PptKitFinalLint {
     $lintRoot = Join-Path $OutputRoot '17_规则合规审计'
     if (-not (Test-Path -LiteralPath $lintRoot)) { New-Item -ItemType Directory -Path $lintRoot -Force | Out-Null }
 
-    $cliDll = Join-Path $RepoRoot 'src\PptKit.Cli\bin\Release\net10.0\pptkit.dll'
-    $cliProj = Join-Path $RepoRoot 'src\PptKit.Cli\PptKit.Cli.csproj'
-    $dotnetCmd = Get-Command 'dotnet' -ErrorAction SilentlyContinue
-
     foreach ($stageFile in @($Manifest.brandStageArtifacts.files)) {
+        $stem = [string]$stageFile.deckStem
+        $jsonPath = Join-Path $lintRoot ($stem + '.pptkit-lint.json')
+        $audit = Invoke-PptKitTerminalAudit -PptxPath ([string]$stageFile.finalPptx) -RepoRoot $RepoRoot -ReportJsonPath $jsonPath -AllowOleFormulaCarriers $AllowOleFormulaCarriers
         $item = [ordered]@{
             file = [string]$stageFile.file
             finalPptx = [string]$stageFile.finalPptx
-            finalPptxSha256 = Get-FileSha256OrNull -Path $stageFile.finalPptx
-            status = 'Unavailable'
-            passed = $false
-            strictPassed = $false
-            compliantRules = 0
-            violatedRules = 0
-            notApplicableRules = 0
-            indeterminateRules = 0
-            approvedExceptionRules = 0
-            blockingRuleIds = @()
-            reviewRuleIds = @()
-            reportJson = ''
-            error = ''
-        }
-        try {
-            if ($null -eq $dotnetCmd) { throw 'dotnet CLI not found; cannot run PptKit final lint.' }
-            $stem = [string]$stageFile.deckStem
-            $jsonPath = Join-Path $lintRoot ($stem + '.pptkit-lint.json')
-            if (Test-Path -LiteralPath $cliDll) {
-                $null = & $dotnetCmd.Source $cliDll lint --input $stageFile.finalPptx --repo $RepoRoot --json $jsonPath 2>&1
-            } elseif (Test-Path -LiteralPath $cliProj) {
-                $null = & $dotnetCmd.Source run --project $cliProj -c Release -- lint --input $stageFile.finalPptx --repo $RepoRoot --json $jsonPath 2>&1
-            } else {
-                throw "PptKit CLI project not found: $cliProj"
-            }
-            if (-not (Test-Path -LiteralPath $jsonPath)) {
-                throw "PptKit lint exited ($LASTEXITCODE) without producing JSON report."
-            }
-            $parsed = Read-JsonObject -Path $jsonPath
-            $blockingIds = New-Object System.Collections.Generic.List[string]
-            $reviewIds = New-Object System.Collections.Generic.List[string]
-            foreach ($ruleOutcome in @($parsed.Rules)) {
-                if ([string]$ruleOutcome.Status -ne 'Violated') { continue }
-                $ruleId = [string]$ruleOutcome.RuleId
-                $hasErrorFinding = @($ruleOutcome.Findings | Where-Object { [string]$_.Severity -eq 'Error' }).Count -gt 0
-                if ($hasErrorFinding -and -not ($AllowOleFormulaCarriers -and $ruleId -eq 'FORMULA.CARRIER.NO_ACTIVE_OLE')) {
-                    $blockingIds.Add($ruleId) | Out-Null
-                } else {
-                    $reviewIds.Add($ruleId) | Out-Null
-                }
-            }
-            $item.status = 'Completed'
-            $item.passed = ($blockingIds.Count -eq 0)
-            $item.strictPassed = [bool]$parsed.StrictPassed
-            $item.compliantRules = [int]$parsed.CompliantRules
-            $item.violatedRules = [int]$parsed.ViolatedRules
-            $item.notApplicableRules = [int]$parsed.NotApplicableRules
-            $item.indeterminateRules = [int]$parsed.IndeterminateRules
-            $item.approvedExceptionRules = [int]$parsed.ApprovedExceptionRules
-            $item.blockingRuleIds = @($blockingIds.ToArray())
-            $item.reviewRuleIds = @($reviewIds.ToArray())
-            $item.reportJson = $jsonPath
-        } catch {
-            $item.status = 'Error'
-            $item.passed = $false
-            $item.error = $_.Exception.Message
+            finalPptxSha256 = $audit.pptxSha256
+            status = $audit.status
+            passed = $audit.passed
+            strictPassed = $audit.strictPassed
+            compliantRules = $audit.compliantRules
+            violatedRules = $audit.violatedRules
+            notApplicableRules = $audit.notApplicableRules
+            indeterminateRules = $audit.indeterminateRules
+            approvedExceptionRules = $audit.approvedExceptionRules
+            blockingRuleIds = $audit.blockingRuleIds
+            reviewRuleIds = $audit.reviewRuleIds
+            reportJson = $audit.reportJson
+            error = $audit.error
         }
         $items.Add([pscustomobject]$item) | Out-Null
     }

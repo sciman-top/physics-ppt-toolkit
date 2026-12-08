@@ -40,7 +40,11 @@ try {
     $bySlide = @{}
     $fragmentProbe = Join-Path $testRoot 'fragment-probe.xml'
     $expectedFormula = 'x=2'
-    (New-OmmlFragment $expectedFormula).Save($fragmentProbe)
+    $probeDoc = New-OmmlFragment $expectedFormula
+    $probeDoc.Save($fragmentProbe)
+    $probeXml = $probeDoc.OuterXml
+    if ($probeXml -match '<m:nor\b') { throw 'OMML fragment must not emit m:nor (breaks math italic styling and diverges from Apply-FormulaOmmlForOle.ps1).' }
+    if ($probeXml -match '\bb="0"') { throw 'OMML fragment emitted b="0"; expected unified classroom-bold b="1".' }
     if (-not (Test-FormulaOmmlFragment $fragmentProbe $expectedFormula)) { throw 'Unmodified OMML fragment was rejected.' }
     (New-OmmlFragment 'x=3').Save($fragmentProbe)
     if (Test-FormulaOmmlFragment $fragmentProbe $expectedFormula) { throw 'OMML fragment with a different mathematical value was accepted.' }
