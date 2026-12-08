@@ -5,7 +5,7 @@
 
 ## 1. 产品边界与入口
 - `docs/产品需求与工程路线图.md` 是产品边界与默认主线的 source of truth；`config/physics-ppt-style.config.json`、`config/physics-symbols.json` 与 `config/physics-ppt-rules.json` 是统一机读规范真源（`docs/规范规则覆盖索引.md` 由 `pptkit export-rules-doc` 自动派生）；VBA 常量与 JSON 的逐值一致由最低门禁自动校验。
-- 主 entrypoint 是 `tools/Invoke-PhysicsPptWorkflow.ps1`（默认启用 `PptKit.OpenXml` 纯 OpenXML 三阶段写回，PowerPoint 仅作只读导出 PDF/PNG 与 `-LegacyComEngine` 应急回退）；新统一类型化 OpenXML 核心入口为 `src/PptKit.Cli`（`pptkit lint / plan / apply / brand-refresh / export-rules-doc / export-template`）；快速入口包括根目录全链一键 `.cmd`。
+- 主 entrypoint 是 `tools/Invoke-PhysicsPptWorkflow.ps1`（唯一写回引擎为 `PptKit.OpenXml` 纯 OpenXML 三阶段写回，PowerPoint 严格仅作只读导出 PDF/PNG 与宿主布局度量）；新统一类型化 OpenXML 核心入口为 `src/PptKit.Cli`（`pptkit lint / plan / apply / brand-refresh / remediate-overflow / export-roles / dump-styles / export-rules-doc / export-template`）；快速入口包括根目录全链一键 `.cmd`。
 - 本仓只对既有初中物理 PPT 做低风险样式规范化、公式审查和导出，不自动改写教学内容或重排课件。
 
 ## A. 仓库真值与领域不变量
@@ -17,7 +17,7 @@
 - `tools/*.ps1`、`examples/*.ps1` 保持 UTF-8 with BOM 以兼容 Windows PowerShell 5.1；Excel CSV 必须写 UTF-8 BOM。
 
 ## B. 执行边界
-- `config/` 管样式、符号与规则注册表（纸面 JSON Schema 已裁撤，契约由工具运行时校验与 `examples/fixtures` 定义）；`src/PptKit.*` 管统一的 `.NET 10 + DocumentFormat.OpenXml` 规则检查与计划改写核心；`tools/` 管 PowerShell/Python/.NET 自动化；`vba/` 与 Windows PowerShell 5.1 已**冻结新增能力**，仅保留离线/兼容回退直至新引擎替代验收完成。
+- `config/` 管样式、符号与规则注册表（纸面 JSON Schema 已裁撤，契约由工具运行时校验与 `examples/fixtures` 定义）；`src/PptKit.*` 管统一的 `.NET 10 + DocumentFormat.OpenXml` 规则检查与计划改写核心；`tools/` 管 PowerShell/Python/.NET 自动化；历史 `vba/` 与旧 COM 写回脚本（`Normalize-PhysicsPpt.ps1`、`Apply-PptxBrandVisualRefresh.ps1`、`Apply-PptxHighlightBoxStyle.ps1`、`Set-PptxTextBold.ps1`）已于 2026-12-08 彻底物理清场退役（git 历史可取回）。
 - 新工具必须纳入 `tools/Test-ToolkitFiles.ps1`；`reports/` 是可再生成产物，默认不新增跟踪文件。
 - 交付布局（2026-10-29 定版）：`01_交付物/` 顶层只放与源件同名的最终 PPTX/PDF（唯一对外交付）；规范化/品牌/强调框阶段副本及阶段 PDF 存 `02_阶段副本/`；全链与公式批次交付共用此布局，`summary.md` 在版本目录根级。
 - OCR、AI 清晰化、媒体重编码及其 vendor/npm 依赖已于 2026-10-10 归档（git 历史可整链取回）；联网视觉 API 仍默认关闭，只有当前任务明确需要并有样本收益证据时才按归档批次恢复。

@@ -636,13 +636,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Standalone AI packet export failed in a clean PowerShell host.' }
     $standalone = Get-Content -LiteralPath $standalonePacket -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($standalone.status -ne 'Ready' -or $standalone.files[0].pages.Count -ne 1) { throw 'Standalone AI packet did not prepare the complete page pair.' }
-    foreach ($collision in @('Packet', 'Snapshot', 'Bold', 'Whitelist', 'Ole')) {
+    foreach ($collision in @('Packet', 'Snapshot', 'Whitelist', 'Ole')) {
         $rejectedCollision = $false
         try {
             switch ($collision) {
                 'Packet' { & (Join-Path $toolRoot 'Export-PptxAiReviewPacket.ps1') -ManifestPath $packetManifest -OutputPath $packetManifest | Out-Null }
                 'Snapshot' { & (Join-Path $toolRoot 'Export-PptxInvariantSnapshot.ps1') -InputPath $deliveredArtifact -OutputPath $deliveredArtifact | Out-Null }
-                'Bold' { & (Join-Path $toolRoot 'Set-PptxTextBold.ps1') -InputPath $deliveredArtifact -OutputPath (Join-Path $testRoot 'bold.pptx') -ReportPath $deliveredArtifact | Out-Null }
                 'Whitelist' { & (Join-Path $toolRoot 'Apply-FormulaOmmlWhitelist.ps1') -InputPath $deliveredArtifact -OutputPath (Join-Path $testRoot 'omml.pptx') -FormulaReviewCsv $resultPath -OmmlCandidateCsv $resultPath -ReportPath $deliveredArtifact | Out-Null }
                 'Ole' { & (Join-Path $toolRoot 'Apply-FormulaOmmlForOle.ps1') -InputPath $deliveredArtifact -OutputPath (Join-Path $testRoot 'ole.pptx') -MappingCsv $resultPath -OmmlCandidateCsv $resultPath -ReportPath $deliveredArtifact | Out-Null }
             }
@@ -707,74 +706,6 @@ try {
     & (Join-Path $toolRoot 'Export-PptxVisualConfirmation.ps1') -VisualAuditDir $zeroImageDir | Out-Null
     $zeroImageConfirmation = Get-Content -LiteralPath (Join-Path $zeroImageDir 'pptx-visual-confirmation-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($zeroImageConfirmation.confirmationStatus -ne 'Failed' -or $zeroImageConfirmation.automationGateStatus -ne 'Failed') { throw 'Visual confirmation accepted a zero-byte page image.' }
-    # A dependency-only edit must invalidate normalization reuse, even with
-    # identical source/config/main script and invocation parameters.
-    $normalizeAstForSignature = [Management.Automation.Language.Parser]::ParseFile((Join-Path $toolRoot 'Normalize-PhysicsPpt.ps1'), [ref]$null, [ref]$null)
-    $signatureFunction = $normalizeAstForSignature.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-NormalizeSignature' }, $true) | Select-Object -First 1
-    $signatureProbe = Join-Path $testRoot 'signature-probe.ps1'
-    $probeCommon = Join-Path $testRoot 'PhysicsPpt.Common.ps1'
-    $probeGeometry = Join-Path $testRoot 'PhysicsPpt.Geometry.ps1'
-    Copy-Item -LiteralPath (Join-Path $toolRoot 'PhysicsPpt.Common.ps1') -Destination $probeCommon
-    Copy-Item -LiteralPath (Join-Path $toolRoot 'PhysicsPpt.Geometry.ps1') -Destination $probeGeometry
-    $signatureProbeCode = @'
-. (Join-Path $PSScriptRoot 'PhysicsPpt.Common.ps1')
-$script:NormalizeSignatureConstantHashes = $null
-$script:NormalizeScriptPath = $PSCommandPath
-$ConfigPath = Join-Path $PSScriptRoot 'packet-manifest.json'
-$NoPdf = $false; $ReportOnly = $false; $DisableAdvanceOnClick = $false; $FilePattern = '*.ppt*'; $ImageOutputDir = ''
-'@ + "`r`n" + $signatureFunction.Extent.Text + "`r`n" + 'Get-NormalizeSignature -File (Get-Item -LiteralPath (Join-Path $PSScriptRoot ''delivered.pptx'')) -SafeName ''probe'' | ConvertTo-Json -Depth 8'
-    [IO.File]::WriteAllText($signatureProbe, $signatureProbeCode, (New-Object Text.UTF8Encoding($true)))
-    $initialSignature = & $testHostPath -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $signatureProbe | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0) { throw 'Initial normalization signature probe failed.' }
-    foreach ($dependency in @($probeCommon, $probeGeometry)) {
-        Add-Content -LiteralPath $dependency -Value '# dependency revision probe' -Encoding UTF8
-        $changedSignature = & $testHostPath -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $signatureProbe | ConvertFrom-Json
-        if ($LASTEXITCODE -ne 0 -or $changedSignature.Signature -eq $initialSignature.Signature) { throw 'A module-only edit reused the previous normalization signature.' }
-        $initialSignature = $changedSignature
-    }
-
-    # Run the actual shape-enumeration/recovery statements with an enumerable
-    # whose first three COM yields are dead, while indexed access still works.
-    . (Join-Path $toolRoot 'PhysicsPpt.Common.ps1')
-    . (Join-Path $toolRoot 'PhysicsPpt.ReviewArtifacts.ps1')
-    if (-not (Test-IsFinalFailureIssue 'ShapeEnumerationCorrupted')) { throw 'An unrecovered enumeration gap is not a final delivery failure.' }
-    $normalizeAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $toolRoot 'Normalize-PhysicsPpt.ps1'), [ref]$null, [ref]$null)
-    $startNode = $normalizeAst.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$processedShapeIds' }, $true) | Select-Object -First 1
-    $recoveryNode = $normalizeAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '$enumerationBroken' }, $true) | Select-Object -First 1
-    if ($null -eq $startNode -or $null -eq $recoveryNode) { throw 'Shape recovery statements could not be located.' }
-    $normalizeText = Get-Content -LiteralPath (Join-Path $toolRoot 'Normalize-PhysicsPpt.ps1') -Raw -Encoding UTF8
-    $recoveryCode = $normalizeText.Substring($startNode.Extent.StartOffset, $recoveryNode.Extent.EndOffset - $startNode.Extent.StartOffset)
-    if (-not ('ToolkitBrokenShapeEnumerable' -as [type])) {
-        Add-Type -TypeDefinition @'
-using System;
-using System.Collections;
-public class ToolkitBrokenShapeEnumerable : IEnumerable {
-    public object[] Items;
-    public bool CountFails;
-    public int Count { get { if (CountFails) throw new Exception("Count unavailable"); return Items.Length; } }
-    public object Item(int index) { return Items[index - 1]; }
-    public IEnumerator GetEnumerator() { return new object[] { null, null, null }.GetEnumerator(); }
-}
-'@
-    }
-    & {
-        param($Code)
-        function Invoke-NormalizeSlideShape { param($Shape, $SlideNumber, $FileName, $ReportOnly, $PictureFillShapeIds, $PreserveSlideStyle, $IsVideo, $IsSectionTitle, $SlideWidth) $script:RecoveredShapeIds.Add([int]$Shape.Id) }
-        function Add-ReportRow { param($File, $SlideNumber, $ShapeName, $Issue, $Details, $RiskLevel, $Result) $script:RecoveryIssues.Add($Issue) }
-        foreach ($countFails in @($false, $true)) {
-            $script:RecoveredShapeIds = New-Object 'Collections.Generic.List[int]'
-            $script:RecoveryIssues = New-Object 'Collections.Generic.List[string]'
-            $collection = New-Object ToolkitBrokenShapeEnumerable
-            $collection.Items = @([pscustomobject]@{ Id = 1 }, [pscustomobject]@{ Id = 2 }, [pscustomobject]@{ Id = 3 })
-            $collection.CountFails = $countFails
-            $slide = [pscustomobject]@{ Shapes = $collection }
-            $file = [pscustomobject]@{ Name = 'probe.pptx' }
-            $i = 1; $ReportOnly = [switch]$true; $pictureFillShapeIds = @{}; $preserveSlideStyle = $false; $isVideo = $false; $isSectionTitle = $false; $slideWidth = 960
-            Invoke-Expression $Code
-            if (-not $countFails -and ($script:RecoveredShapeIds.Count -ne 3 -or $script:RecoveryIssues -notcontains 'ShapeEnumerationRecovered')) { throw 'Dead first COM yields prevented indexed shape recovery.' }
-            if ($countFails -and $script:RecoveryIssues -notcontains 'ShapeEnumerationCorrupted') { throw 'An unreadable shape count was falsely reported recovered.' }
-        }
-    } $recoveryCode
 
     Write-Host 'Physics PPT policy fixture tests passed.'
 } finally {

@@ -54,7 +54,6 @@ $required = @(
     'config\physics-symbols.json',
     'config\physics-ppt-rules.json',
     'config\corpus\slide-roles.json',
-    'tools\Normalize-PhysicsPpt.ps1',
     'tools\Measure-PptxHostLayout.ps1',
     'tools\Invoke-PptKitLayoutGuardedApply.ps1',
     'tools\Invoke-CorpusRegression.ps1',
@@ -77,7 +76,6 @@ $required = @(
     'tools\Test-FormulaOleVisualAdjudication.ps1',
     'tools\PhysicsPpt.Common.ps1',
     'tools\PhysicsPpt.ReviewArtifacts.ps1',
-    'tools\PhysicsPpt.Geometry.ps1',
     'tools\Export-PptxVisualAudit.ps1',
     'tools\Export-PptxVisualConfirmation.ps1',
     'tools\Apply-PptxVisualAuditFixes.ps1',
@@ -97,19 +95,11 @@ $required = @(
     'tools\Test-PhysicsPptPolicy.ps1',
     'tools\Test-PhysicsPptPlayback.ps1',
     'tools\Test-PhysicsPptPlaybackShow.ps1',
-    'tools\Test-PageTypeClassification.ps1',
-    'tools\Apply-PptxBrandVisualRefresh.ps1',
-    'tools\Apply-PptxHighlightBoxStyle.ps1',
-    'tools\Set-PptxTextBold.ps1',
     'tools\generate_brand_assets.py',
     'assets\brand\sciman-icon.png',
     'assets\brand\sciman-icon-shadow.png',
     'assets\brand\sciman-icon-watermark.png',
     'assets\brand\bg-16x9.jpg',
-    'vba\PhysicsPptCommon.bas',
-    'vba\PhysicsPptNormalize.bas',
-    'vba\PhysicsPptReportOnly.bas',
-    'vba\ApplyPhysicsPptMasterStyle.bas',
     'examples\fixtures\minimal-physics-sample.pptx',
     'examples\fixtures\regression-mixed-failures.pptx',
     'templates\physics-16x9.potx',
@@ -155,9 +145,6 @@ $unregistered += @(Get-ChildItem -LiteralPath $root -Filter '*.cmd' -File |
 $unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'tools') -Recurse -File |
     Where-Object { $_.Extension -in @('.js', '.py', '.cs', '.csproj') } |
     Where-Object { $_.FullName -notmatch '\\vendor\\|\\obj\\|\\bin\\' } |
-    ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
-    Where-Object { $_ -notin $required })
-$unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'vba') -Filter '*.bas' -File |
     ForEach-Object { $_.FullName.Substring($root.Length + 1) } |
     Where-Object { $_ -notin $required })
 $unregistered += @(Get-ChildItem -LiteralPath (Join-Path $root 'config') -File |
@@ -372,7 +359,7 @@ foreach ($goldSetSampleRow in $goldSetSampleRows) {
 if (-not $?) { throw 'Formula OLE visual adjudication fixture test failed.' }
 & (Join-Path $root 'tools\Test-FormulaOfficeMathValidator.ps1')
 if (-not $?) { throw 'FormulaOfficeMathValidator fault-injection test failed.' }
-& (Join-Path $root 'tools\Test-PageTypeClassification.ps1')
+# Legacy Test-PageTypeClassification.ps1 retired with Apply-PptxBrandVisualRefresh.ps1; page-role tests live in PptKit.Tests.
 if (-not $?) { throw 'Page-type classification probe failed.' }
 # Registering a fixture in $required only proves the file exists; it must run
 # here like every other fixture, or regressions in the tool stay gate-green.
@@ -698,14 +685,7 @@ foreach ($file in $psFiles) {
     }
 }
 
-# --- 5. VBA Option Explicit check ---
-$vbaFiles = Get-ChildItem -LiteralPath (Join-Path $root 'vba') -Filter '*.bas'
-foreach ($file in $vbaFiles) {
-    $content = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
-    if ($content -notmatch '(?m)^\s*Option\s+Explicit\s*$') {
-        throw "VBA file missing 'Option Explicit': $($file.Name)"
-    }
-}
+# --- 5. Retired VBA checks (vba/ archived in git history) ---
 
 # --- 6. Minimal PPTX fixture structure check ---
 $samplePptx = Join-Path $root 'examples\fixtures\minimal-physics-sample.pptx'
@@ -728,46 +708,9 @@ try {
     if ($null -ne $zip) { $zip.Dispose() }
 }
 
-# --- 7. JSON <-> VBA constants sync check ---
-$vbaCommonPath = Join-Path $root 'vba\PhysicsPptCommon.bas'
-$vbaContent = Get-Content -LiteralPath $vbaCommonPath -Raw -Encoding UTF8
-if ($vbaContent -notmatch '(?m)^Public\s+Const\s+NORMALIZE_SLIDE_BACKGROUND\s+As\s+Boolean\s*=\s*False\s*$') {
-    throw 'VBA fallback must preserve slide backgrounds by default.'
-}
-# Same safety-switch family as NORMALIZE_SLIDE_BACKGROUND: table styling is
-# report-only in the mainline, so flipping the VBA fallback on silently
-# diverges the offline behavior and must redden the gate too.
-if ($vbaContent -notmatch '(?m)^Public\s+Const\s+NORMALIZE_TABLE_STYLE\s+As\s+Boolean\s*=\s*False\s*$') {
-    throw 'VBA fallback must keep table styling report-only by default (NORMALIZE_TABLE_STYLE = False).'
-}
-# Video-slide keywords: the VBA IsVideoSlide fallback hardcodes its matches as
-# string literals; every configured keyword must exist there, or the offline
-# path silently classifies video slides differently from the mainline.
-$vbaNormalizeContent = Get-Content -LiteralPath (Join-Path $root 'vba\PhysicsPptNormalize.bas') -Raw -Encoding UTF8
+# --- 7. Config & formula font sync check (vba/ retired to git history) ---
 $configVideoKeywords = @(@($config.rules.videoSlideKeywords) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ })
-if ($configVideoKeywords.Count -eq 0) { throw 'rules.videoSlideKeywords must not be empty; an empty array passes the per-entry loop vacuously and silently changes mainline video-slide classification.' }
-foreach ($videoKeyword in $configVideoKeywords) {
-    if ($vbaNormalizeContent -notmatch ('"' + [regex]::Escape($videoKeyword) + '"')) {
-        throw ("JSON <-> VBA mismatch: rules.videoSlideKeywords entry '{0}' has no matching string literal in PhysicsPptNormalize.bas IsVideoSlide." -f $videoKeyword)
-    }
-}
-# Reverse direction of the check above: a keyword kept only in the VBA
-# fallback (or dropped from config after an incident) silently diverges the
-# offline classification from the mainline. IsVideoSlide carries no other
-# string literals, so its quoted literals must equal the config set exactly.
-$vbaIsVideoSlideBody = ''
-if ($vbaNormalizeContent -match '(?s)Function\s+IsVideoSlide\b.*?\r?\nEnd\s+Function') { $vbaIsVideoSlideBody = $Matches[0] }
-if ([string]::IsNullOrWhiteSpace($vbaIsVideoSlideBody)) { throw 'PhysicsPptNormalize.bas IsVideoSlide function body not found for the keyword sync check.' }
-$vbaVideoLiterals = @()
-foreach ($literalMatch in [regex]::Matches($vbaIsVideoSlideBody, '"([^"]*)"')) {
-    $literalValue = $literalMatch.Groups[1].Value
-    if (-not [string]::IsNullOrWhiteSpace($literalValue)) { $vbaVideoLiterals += $literalValue }
-}
-foreach ($vbaLiteral in $vbaVideoLiterals) {
-    if ($configVideoKeywords -cnotcontains $vbaLiteral) {
-        throw ("JSON <-> VBA mismatch: IsVideoSlide string literal '{0}' has no rules.videoSlideKeywords entry; the offline fallback would classify video slides differently from the mainline." -f $vbaLiteral)
-    }
-}
+if ($configVideoKeywords.Count -eq 0) { throw 'rules.videoSlideKeywords must not be empty.' }
 # The OLE formula chain hard-codes the latin math font in three places
 # (Apply-FormulaOmmlForOle -MathFontName default, PhysicsPpt.Formula candidate
 # generation, Test-FormulaOmmlFragment identity rebuild) while the normalize
@@ -777,68 +720,9 @@ foreach ($vbaLiteral in $vbaVideoLiterals) {
 # check cannot catch it because it is rebuilt with the same hard-coded value.
 if ([string]$config.fonts.math -ne 'Cambria Math') { throw "Config fonts.math must stay 'Cambria Math' until the OLE formula chain reads it from config (Apply-FormulaOmmlForOle/PhysicsPpt.Formula/Test-FormulaOmmlFragment); changing it here silently splits the two formula font paths." }
 
-# Mapping: VBA constant -> JSON path -> expected value
-$syncChecks = @(
-    @{ VbaConst = 'FONT_CN';              JsonCat = 'fonts';     JsonKey = 'chinese';    Type = 'String' },
-    @{ VbaConst = 'FONT_LATIN';           JsonCat = 'fonts';     JsonKey = 'latin';      Type = 'String' },
-    @{ VbaConst = 'FONT_MATH';            JsonCat = 'fonts';     JsonKey = 'math';       Type = 'String' },
-    @{ VbaConst = 'SIZE_TITLE';           JsonCat = 'fontSizes'; JsonKey = 'title1';     Type = 'Numeric' },
-    @{ VbaConst = 'SIZE_BODY';            JsonCat = 'fontSizes'; JsonKey = 'body';       Type = 'Numeric' },
-    @{ VbaConst = 'SIZE_BODY_MAX';        JsonCat = 'fontSizes'; JsonKey = 'bodyMax';    Type = 'Numeric' },
-    @{ VbaConst = 'SIZE_TABLE_HEADER';    JsonCat = 'fontSizes'; JsonKey = 'tableHeader'; Type = 'Numeric' },
-    @{ VbaConst = 'SIZE_TABLE_BODY';      JsonCat = 'fontSizes'; JsonKey = 'tableBody';  Type = 'Numeric' },
-    @{ VbaConst = 'SIZE_MINIMUM';         JsonCat = 'fontSizes'; JsonKey = 'minimum';    Type = 'Numeric' }
-)
-
-foreach ($check in $syncChecks) {
-    $jsonVal = $config.($check.JsonCat).($check.JsonKey)
-
-    # Extract VBA constant value
-    $pattern = '(?m)Public\s+Const\s+' + [regex]::Escape($check.VbaConst) + '\s+As\s+\w+\s*=\s*(.+?)\s*$'
-    if ($vbaContent -match $pattern) {
-        $vbaRaw = $Matches[1].Trim()
-        if ($check.Type -eq 'String') {
-            # VBA strings are quoted: "微软雅黑"
-            $vbaVal = $vbaRaw.Trim('"')
-        } else {
-            # VBA numeric: 46, 32 etc. (may have type suffix like 46@)
-            if ($vbaRaw -match '^(\d+)') { $vbaVal = $Matches[1] } else { $vbaVal = $vbaRaw }
-        }
-
-        if ("$vbaVal" -ne "$jsonVal") {
-            throw "JSON <-> VBA mismatch: $($check.VbaConst) = $vbaRaw in VBA but config $($check.JsonCat).$($check.JsonKey) = $jsonVal"
-        }
-    } else {
-        # A renamed or deleted constant must fail the gate, not silently drop
-        # the sync guarantee.
-        throw "Sync check: could not find VBA constant $($check.VbaConst) in PhysicsPptCommon.bas"
-    }
-}
-
-# Highlight-box colors: the VBA constants carry precomputed RGB Long values
-# (R + G*256 + B*65536). Verify them against the configured hex values.
-$colorSyncChecks = @(
-    @{ VbaConst = 'COLOR_WHITE';         JsonKey = 'white' },
-    @{ VbaConst = 'COLOR_BODY';          JsonKey = 'body' },
-    @{ VbaConst = 'COLOR_YELLOW_FILL';   JsonKey = 'yellowFill' },
-    @{ VbaConst = 'COLOR_YELLOW_BORDER'; JsonKey = 'yellowBorder' }
-)
-foreach ($colorCheck in $colorSyncChecks) {
-    $jsonHex = [string]$config.colors.($colorCheck.JsonKey)
-    if ($jsonHex -notmatch '^#[0-9A-Fa-f]{6}$') { throw "Config color colors.$($colorCheck.JsonKey) is not a six-digit #RRGGBB value." }
-    $hexDigits = $jsonHex.TrimStart('#')
-    # VBA RGB Long layout: R + G*256 + B*65536 (e.g. #FFF2CC -> 0x00CCF2FF).
-    $expected = ([int]::Parse($hexDigits.Substring(0, 2), [System.Globalization.NumberStyles]::HexNumber)) +
-        ([int]::Parse($hexDigits.Substring(2, 2), [System.Globalization.NumberStyles]::HexNumber) * 256) +
-        ([int]::Parse($hexDigits.Substring(4, 2), [System.Globalization.NumberStyles]::HexNumber) * 65536)
-    $pattern = '(?m)Public\s+Const\s+' + [regex]::Escape($colorCheck.VbaConst) + '\s+As\s+Long\s*=\s*(\d+)'
-    if ($vbaContent -match $pattern) {
-        if ([int64]$Matches[1] -ne [int64]$expected) {
-            throw "JSON <-> VBA color mismatch: $($colorCheck.VbaConst) = $($Matches[1]) in VBA but config colors.$($colorCheck.JsonKey) ($jsonHex) = $expected"
-        }
-    } else {
-        throw "Sync check: could not find VBA color constant $($colorCheck.VbaConst) in PhysicsPptCommon.bas"
-    }
+foreach ($colorKey in @('white', 'body', 'yellowFill', 'yellowBorder')) {
+    $jsonHex = [string]$config.colors.$colorKey
+    if ($jsonHex -notmatch '^#[0-9A-Fa-f]{6}$') { throw "Config color colors.$colorKey is not a six-digit #RRGGBB value." }
 }
 
 # --- 8. Shared helper behavior check (Windows PowerShell 5.1 compatible) ---
@@ -906,11 +790,6 @@ try {
     }
 }
 
-$normalizeContent = Get-Content -LiteralPath (Join-Path $root 'tools\Normalize-PhysicsPpt.ps1') -Raw -Encoding UTF8
-if ($normalizeContent -match '&\s+powershell\.exe') { throw 'Parallel PowerShell workers must resolve the PS7-first host instead of hard-coding powershell.exe.' }
-if ($normalizeContent -notmatch 'Resolve-PowerShellHost') { throw 'Normalize script must use Resolve-PowerShellHost for child workers.' }
-if ($normalizeContent -notmatch 'Test-PptxPackageIntegrity') { throw 'Normalize cache must validate the complete PPTX package before reuse.' }
-
 foreach ($launcher in @('一键规范化并导出PDF.cmd', '一键全链规范化并导出PDF.cmd', '一键检查PPT.cmd', '一键规范化导出并转换可编辑公式.cmd')) {
     $launcherPath = Join-Path $root $launcher
     # cmd.exe does not strip a UTF-8 BOM: the first line turns into garbage
@@ -936,108 +815,6 @@ foreach ($automationScript in @(Get-ChildItem -LiteralPath (Join-Path $root 'too
         throw "PowerPoint automation script must use New-PowerPointApplication: $automationScript"
     }
 }
-# Explicit output paths are supported by the standalone visual stages. They
-# must retain the same backup and failure-receipt guarantees as auto-versioned
-# delivery runs, otherwise a failed COM save can leave an untracked artifact.
-foreach ($stageScript in @('tools\Apply-PptxBrandVisualRefresh.ps1', 'tools\Apply-PptxHighlightBoxStyle.ps1')) {
-    $stageContent = Get-Content -LiteralPath (Join-Path $root $stageScript) -Raw -Encoding UTF8
-    # Standalone visual stages must receive an explicit input. A stale
-    # repository sample used to be injected when -PptxPath was omitted, so a
-    # removed sample silently turned every no-argument invocation into a
-    # confusing file-not-found error. The workflow caller already passes the
-    # path explicitly; keep the standalone contract equally explicit.
-    if ($stageContent -notmatch '(?s)\[Parameter\(Mandatory\s*=\s*\$true\)\].*?\[string\]\$PptxPath') {
-        throw "Standalone visual stage must make -PptxPath mandatory: $stageScript"
-    }
-    if ($stageContent -match '\$PptxPath\s*=\s*Join-Path\s+\$root') {
-        throw "Standalone visual stage must not inject a repository sample as -PptxPath: $stageScript"
-    }
-    if ($stageContent -notmatch '(?s)if \(-not \[string\]::IsNullOrWhiteSpace\(\$OutputPath\)\).*?foreach \(\$dir in @\([^\)]*\$backupDir') {
-        throw "Explicit output path must create the original backup directory: $stageScript"
-    }
-    if ($stageContent -notmatch '(?s)\$backupDir.*?Copy-Item -LiteralPath \$PptxPath -Destination \(Join-Path \$backupDir') {
-        throw "Explicit output path must copy the source into the original backup directory: $stageScript"
-    }
-}
-
-# Retry-wrapper liveness probe: Get-HighlightBoxClass catch clauses must
-# rethrow or consult the retryability filter. A blanket catch returning
-# ClassifyFailed directly never lets the exception reach the call site's
-# Invoke-WithComRetry wrapper, so transient COM rejections fail the whole
-# stage with zero retries attempted (9b78dce intent defeated by the very
-# catch added alongside it).
-$highlightBoxAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\Apply-PptxHighlightBoxStyle.ps1'), [ref]$null, [ref]$null)
-$classifyFunctionAst = $highlightBoxAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-HighlightBoxClass' }, $true) | Select-Object -First 1
-if ($null -eq $classifyFunctionAst) { throw 'Get-HighlightBoxClass function definition not found for the retry-liveness probe.' }
-foreach ($classifyCatch in @($classifyFunctionAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.CatchClauseAst] }, $true))) {
-    $catchRethrows = $classifyCatch.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.ThrowStatementAst] }, $true).Count -gt 0
-    $catchFiltersRetryable = @($classifyCatch.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Test-IsRetryablePresentationFailure' }, $true)).Count -gt 0
-    # AND, not OR: a catch that consults the filter but then swallows the
-    # exception anyway ("consult without rethrow") defeats the retry wrapper
-    # exactly like the original blanket swallow this probe exists to lock.
-    if (-not ($catchRethrows -and $catchFiltersRetryable)) { throw 'Get-HighlightBoxClass catch must consult Test-IsRetryablePresentationFailure AND rethrow retryable failures; a consult-without-rethrow or blanket ClassifyFailed swallow defeats the call-site COM retry wrapper.' }
-
-# Lying-scalar guard wiring probe (17.1 slide13 flattening class): every
-# whole-range font-size write path must consult
-# Test-TextRangeFontSizeEffectivelyMixed, and the probe itself must treat an
-# unresolvable per-run snapshot as mixed. Parsing and BOM checks cannot see
-# these wirings, and removing any of them re-allows the scalar
-# write/rollback pair that flattens mixed 36/32 ranges while the gate stays
-# green — the incident class that motivated the per-run snapshot.
-$normalizeFontSizeAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\Normalize-PhysicsPpt.ps1'), [ref]$null, [ref]$null)
-foreach ($fontSizeFnName in @('Set-TextRangeStyle', 'Set-FormulaTextStyle', 'Set-AutoSizeFontSizeCapSafely', 'Set-AutoSizeTextFontSafely')) {
-    $fontSizeFnAst = $normalizeFontSizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fontSizeFnName }, $true) | Select-Object -First 1
-    if ($null -eq $fontSizeFnAst) { throw "$fontSizeFnName function definition not found for the lying-scalar wiring probe." }
-    $consultsMixedProbe = @($fontSizeFnAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Test-TextRangeFontSizeEffectivelyMixed' }, $true)).Count -gt 0
-    if (-not $consultsMixedProbe) { throw "$fontSizeFnName must consult Test-TextRangeFontSizeEffectivelyMixed before whole-range font-size writes; removing the wiring re-allows the lying-scalar flattening (17.1 slide13 class)." }
-}
-$mixedProbeFnAst = $normalizeFontSizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-TextRangeFontSizeEffectivelyMixed' }, $true) | Select-Object -First 1
-if ($null -eq $mixedProbeFnAst) { throw 'Test-TextRangeFontSizeEffectivelyMixed function definition not found for the snapshot-failure probe.' }
-if ($mixedProbeFnAst.Extent.Text -notmatch [regex]::Escape('if ($null -eq $entries) { return $true }')) {
-    throw 'Test-TextRangeFontSizeEffectivelyMixed must treat an unresolvable per-run snapshot as mixed (return $true); returning $false lets a transient COM failure in the busy window open the lying-scalar flattening window again.'
-}
-
-# Mixed-family name write wiring probe (18.2 slide23 font-mosaic class): the
-# whole-range Font.Name + NameFarEast write pair on a mixed-family range
-# leaves the East-Asian family in the LATIN slot of letter/digit runs and is
-# nondeterministic per shape (COM probe evidence), while the layout guard and
-# the Applied report row cannot detect either. Both whole-range family write
-# paths must therefore route mixed ranges through the per-run
-# Get-TextRangeFontNameRunSnapshot snapshot, and the snapshot itself must
-# treat an unresolvable run as unresolved. Removing either wiring re-allows
-# the mosaic while the gate stays green.
-foreach ($fontFamilyFnName in @('Set-TextRangeStyle', 'Set-FormulaTextStyle', 'Set-AutoSizeTextFontSafely')) {
-    $fontFamilyFnAst = $normalizeFontSizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fontFamilyFnName }, $true) | Select-Object -First 1
-    if ($null -eq $fontFamilyFnAst) { throw "$fontFamilyFnName function definition not found for the mixed-family wiring probe." }
-    $consultsFamilyHelper = @($fontFamilyFnAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Set-TextRangeFontFamilyCom' }, $true)).Count -gt 0
-    if (-not $consultsFamilyHelper) { throw "$fontFamilyFnName must write families through Set-TextRangeFontFamilyCom; removing the wiring re-allows the 18.2 slide23 font-mosaic (East-Asian family landing in the latin slot of letter/digit runs)." }
-}
-$familyHelperFnAst = $normalizeFontSizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Set-TextRangeFontFamilyCom' }, $true) | Select-Object -First 1
-if ($null -eq $familyHelperFnAst) { throw 'Set-TextRangeFontFamilyCom function definition not found for the write-order probe.' }
-$farEastWriteIndex = $familyHelperFnAst.Extent.Text.IndexOf('$Range.Font.NameFarEast')
-$nameWriteIndex = $familyHelperFnAst.Extent.Text.IndexOf('$Range.Font.Name =')
-if ($farEastWriteIndex -lt 0 -or $nameWriteIndex -lt 0 -or $farEastWriteIndex -gt $nameWriteIndex) {
-    throw 'Set-TextRangeFontFamilyCom must write Font.NameFarEast BEFORE Font.Name; the reverse order lands the East-Asian family in the latin slot of letter/digit runs (18.2 slide23 probe class).'
-}
-$nameSnapshotFnAst = $normalizeFontSizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-TextRangeFontNameRunSnapshot' }, $true) | Select-Object -First 1
-if ($null -eq $nameSnapshotFnAst) { throw 'Get-TextRangeFontNameRunSnapshot function definition not found for the unresolved-run probe.' }
-if ($nameSnapshotFnAst.Extent.Text -notmatch [regex]::Escape('if ([string]::IsNullOrWhiteSpace($runName) -or [string]::IsNullOrWhiteSpace($runFarEast)) { return $null }')) {
-    throw 'Get-TextRangeFontNameRunSnapshot must treat an unresolvable per-run name pair as unresolved (return $null); returning partial entries opens a partial family write with no lossless rollback.'
-}
-
-# Brand slide-level retry liveness: the divider/special-page write functions
-# run inside the slide-level Invoke-WithComRetry wrapper, so their per-shape
-# catch clauses must consult the retryability filter and rethrow retryable
-# failures (5a547ad family). A wiring-removal regression here silently
-# strands half-styled dividers below the retry boundary again.
-$brandRefreshAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\Apply-PptxBrandVisualRefresh.ps1'), [ref]$null, [ref]$null)
-foreach ($brandFnName in @('Get-SlidePlainText', 'Test-DividerSlide', 'Update-DividerSlide', 'Update-SpecialSlideText')) {
-    $brandFnAst = $brandRefreshAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $brandFnName }, $true) | Select-Object -First 1
-    if ($null -eq $brandFnAst) { throw "$brandFnName function definition not found for the brand retry-liveness probe." }
-    $consultsRetryFilter = @($brandFnAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Test-IsRetryablePresentationFailure' }, $true)).Count -gt 0
-    if (-not $consultsRetryFilter) { throw "$brandFnName must consult Test-IsRetryablePresentationFailure so transient COM rejections reach the slide-level retry wrapper; a blanket per-shape swallow strands half-styled slides." }
-}
-
 # Mechanism probe for the Write-ZipEntryText Update-mode fix: reverting to
 # Delete+Create produces byte-identical happy-path output, so the behavioral
 # zip probe cannot see it — forbid the Delete call inside the function body.
@@ -1046,7 +823,6 @@ $zipTextFnAst = $commonZipAst.FindAll({ param($node) $node -is [System.Managemen
 if ($null -eq $zipTextFnAst) { throw 'Write-ZipEntryText function definition not found for the Update-mode mechanism probe.' }
 if ($zipTextFnAst.Extent.Text -match '\.Delete\(') {
     throw 'Write-ZipEntryText must keep Update-mode in-place overwrite (entry.Open + write + SetLength); an entry.Delete() reintroduces the mid-failure corrupt-package window that the behavioral probe cannot detect.'
-}
 }
 
 # COM-collection-through-retry-wrapper probe (2026-11-05 17.1 v4 / 18.1 v1
@@ -1098,48 +874,6 @@ foreach ($probedTool in @(Get-ChildItem (Join-Path $root 'tools') -Filter '*.ps1
             break
         }
     }
-}
-
-# Intentional-geometry bucketing probe: the per-file table starts empty, so
-# the recorder must create its scope bucket lazily. A missing-bucket index
-# throw would fail every candidate once width-expansion/move features are
-# enabled (latent only because those config switches default off), and the
-# per-scope buckets are what keep deck A's keys from leaking into deck B's
-# deferred restore.
-$intentionalGeometryAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\PhysicsPpt.Geometry.ps1'), [ref]$null, [ref]$null)
-$intentionalFunctionAst = $intentionalGeometryAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Add-IntentionalGeometryChange' }, $true) | Select-Object -First 1
-if ($null -eq $intentionalFunctionAst) { throw 'Add-IntentionalGeometryChange function definition not found for the bucketing probe.' }
-Invoke-Expression $intentionalFunctionAst.Extent.Text
-$script:IntentionalGeometryShapesByFile = @{}
-$script:CurrentIntentionalGeometryScope = ''
-$script:PresentationSlidePartMap = @{ 1 = 'ppt/slides/slide1.xml' }
-Add-IntentionalGeometryChange -SlideNumber 1 -ShapeId 42 -Reason 'probe-a' -ScopeKey 'deck-a'
-Add-IntentionalGeometryChange -SlideNumber 1 -ShapeId 7 -Reason 'probe-b' -ScopeKey 'deck-b'
-if ($script:IntentionalGeometryShapesByFile['deck-a']['ppt/slides/slide1.xml|42'] -ne 'probe-a') { throw 'Add-IntentionalGeometryChange did not record into the lazily created deck-a bucket.' }
-if ($script:IntentionalGeometryShapesByFile['deck-b']['ppt/slides/slide1.xml|7'] -ne 'probe-b') { throw 'Add-IntentionalGeometryChange did not create the second scope bucket.' }
-
-# Failure-shape predicate probe: the informational retry marker must not be
-# failure-shaped. The parallel parent scans the whole child CSV while the
-# sequential per-attempt slice starts after the marker — without the
-# exemption the same recovered run means success in one mode and failure in
-# the other.
-$normalizeAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\Normalize-PhysicsPpt.ps1'), [ref]$null, [ref]$null)
-$failureIssuesAssignment = $normalizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$script:FileFailureShapedIssues' }, $true) | Select-Object -First 1
-if ($null -eq $failureIssuesAssignment) { throw 'FileFailureShapedIssues assignment not found for the failure-shape predicate probe.' }
-Invoke-Expression $failureIssuesAssignment.Extent.Text
-$failureShapedFunction = $normalizeAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-FileFailureShapedRow' }, $true) | Select-Object -First 1
-if ($null -eq $failureShapedFunction) { throw 'Test-FileFailureShapedRow function definition not found for the predicate probe.' }
-Invoke-Expression $failureShapedFunction.Extent.Text
-$failureShapeCases = @(
-    @('explicit failed result', [pscustomobject]@{ Result = 'Failed'; Issue = 'TextStyleApplied' }, $true),
-    @('informational retry marker', [pscustomobject]@{ Result = ''; Issue = 'RetryAfterFailure' }, $false),
-    @('explicit issue list hit', [pscustomobject]@{ Result = ''; Issue = [string]$script:FileFailureShapedIssues[0] }, $true),
-    @('catch-all failure suffix', [pscustomobject]@{ Result = ''; Issue = 'GeometryRestoreFailed' }, $true),
-    @('benign informational row', [pscustomobject]@{ Result = ''; Issue = 'RetrySucceeded' }, $false)
-)
-foreach ($failureShapeCase in $failureShapeCases) {
-    $failureShapeActual = Test-FileFailureShapedRow -Row $failureShapeCase[1]
-    if ($failureShapeActual -ne [bool]$failureShapeCase[2]) { throw ("Failure-shape predicate probe failed for {0}: expected {1}, got {2}." -f $failureShapeCase[0], $failureShapeCase[2], $failureShapeActual) }
 }
 
 # Zip in-place overwrite probe: Write-ZipEntryText must replace an existing
@@ -1279,11 +1013,6 @@ function Get-EnclosingActionScriptBlock($Node) {
 $sizeFitText = [string]$batchAst.Extent.Text
 if ($sizeFitText -notmatch 'FormulaOmml shapes still overflow (their box )?after (size|display) fit') { throw 'Size-fit terminal throw (still-overflow batch failure) text is missing from the fit step.' }
 if ($sizeFitText -notmatch 'FormulaOmml shapes could not be measured in PowerPoint') { throw 'Size-fit unmeasured-shape guard text is missing.' }
-$brandContent = Get-Content -LiteralPath (Join-Path $root 'tools\Apply-PptxBrandVisualRefresh.ps1') -Raw -Encoding UTF8
-if ($brandContent -notmatch '(?s)\$presentationToPublish\s*=.*?Copy-Item -LiteralPath \$PptxPath -Destination \$presentationToPublish.*?Presentations\.Open\(\$presentationToPublish.*?if \(-not \(Test-PptxPackageIntegrity -Path \$presentationToPublish\)\).*?Move-Item -LiteralPath \$presentationToPublish -Destination \$workingPptx') {
-    throw 'Brand refresh must write a verified temporary copy and publish it only on success.'
-}
-if ($brandContent -match '\.brand\.pdf|SaveAs\(\$pdfPath') { throw 'Brand refresh must not create a stage PDF that could be mistaken for final delivery.' }
 $workflowContent = Get-Content -LiteralPath (Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1') -Raw -Encoding UTF8
 if ($workflowContent -notmatch '(?s)try\s*\{\s*\$root\s*=\s*Split-Path -Parent \$PSScriptRoot.*?\}\s*catch\s*\{\s*if \(-not \[string\]::IsNullOrWhiteSpace\(\$workflowFailurePath\)\).*?Write-WorkflowFailureReceipt.*?throw\s*\}') {
     throw 'Workflow must persist a failure receipt for failures after the report directory exists.'
@@ -1296,17 +1025,7 @@ $visualFixContent = Get-Content -LiteralPath (Join-Path $root 'tools\Apply-PptxV
 if ($visualFixContent -notmatch '(?s)Copy-Item -LiteralPath \$InputPath -Destination \$OutputPath.*?catch \{.*?Remove-Item -LiteralPath \$OutputPath') {
     throw 'Visual audit fixes must remove incomplete output after a presentation-level failure.'
 }
-if ($normalizeContent -match [regex]::Escape('$font.Fill.ForeColor.RGB = $Color')) { throw 'Normalize body path must never write author text colors.' }
-if ($normalizeContent -match [regex]::Escape('$font.Bold = $(if ($Bold) { $script:MsoTrue } else { $script:MsoFalse })')) { throw 'Normalize body path must never write Bold=false over author bold runs.' }
 
-# Geometry heal write-back re-serializes slide XML verbatim; a
-# PreserveWhitespace=$false Load drops whitespace-only <a:t> runs and the
-# normalized copy silently loses formula spacing (regression: 14.1 slide9
-# 'Q放 = qm' arrived as 'Q放= qm' in the v39 invariant gate).
-$geometryContent = Get-Content -LiteralPath (Join-Path $root 'tools\PhysicsPpt.Geometry.ps1') -Raw -Encoding UTF8
-if ($geometryContent -notmatch '(?s)function Read-GeometrySlideXmlDocument \{.*?PreserveWhitespace\s*=\s*\$true') {
-    throw 'Geometry slide XML loader must set PreserveWhitespace=$true before Load to keep whitespace-only a:t runs.'
-}
 $whitespaceRunDoc = New-Object System.Xml.XmlDocument
 $whitespaceRunDoc.PreserveWhitespace = $true
 $whitespaceRunDoc.LoadXml('<p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:txBody><a:p><a:r><a:t> </a:t></a:r><a:r><a:t>x</a:t></a:r></a:p></p:txBody></p:sp>')
@@ -1441,23 +1160,7 @@ try {
 }
 
 # Slide-order domain probe: slideN.xml names are creation order and drift
-# from the presentation order once a deck is reordered in PowerPoint. Every
-# slide-locating helper must resolve through the sldIdLst map, or guards
-# silently miss on reordered decks (18.2 blipFill re-bake class).
-$normalizeReorderAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\Normalize-PhysicsPpt.ps1'), [ref]$null, [ref]$null)
-$geometryReorderAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\PhysicsPpt.Geometry.ps1'), [ref]$null, [ref]$null)
-$reorderNormalizeFunctions = @('Read-GeometrySlideXmlDocument', 'Get-PictureFillShapeIds')
-$reorderFunctionText = ''
-foreach ($fnName in $reorderNormalizeFunctions) {
-    # Read-GeometrySlideXmlDocument lives in the geometry module; search both ASTs.
-    $fnAst = @(
-        $normalizeReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fnName }, $true)
-        $geometryReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fnName }, $true)
-    ) | Select-Object -First 1
-    if ($null -eq $fnAst) { throw "Normalize slide-order function not found for the behavioral probe: $fnName" }
-    $reorderFunctionText += "`n" + $fnAst.Extent.Text
-}
-Invoke-Expression $reorderFunctionText
+# from the presentation order once a deck is reordered in PowerPoint.
 $reorderProbeDir = Join-Path $env:TEMP ("reorder-probe-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $reorderProbeDir -Force | Out-Null
 try {
@@ -1506,13 +1209,6 @@ try {
     # name implementation would look inside slide2.xml and fail.
     $reorderFingerprint = Get-OleEquationCjkFingerprint -PptxPath $reorderProbeZip -SlideNumber 2 -ShapeId 7
     if ($reorderFingerprint -cne '放') { throw "Reordered-deck fingerprint probe failed: expected 放 via presentation order, got '$reorderFingerprint'." }
-    # The picture-fill map must key by presentation order: the fill shape is
-    # on presentation page 1 (physical slide2.xml), shape id 9.
-    $reorderFillMap = Get-PictureFillShapeIds -SourcePath $reorderProbeZip
-    if (-not $reorderFillMap.ContainsKey(1) -or @($reorderFillMap[1]) -notcontains 9) {
-        throw "Reordered-deck picture-fill probe failed: expected shape 9 under presentation page 1, got keys [$(@($reorderFillMap.Keys) -join ',')]."
-    }
-    if ($reorderFillMap.ContainsKey(2)) { throw 'Reordered-deck picture-fill probe failed: presentation page 2 must not carry picture-fill ids.' }
 } finally {
     if (Test-Path -LiteralPath $reorderProbeDir) { Remove-Item -LiteralPath $reorderProbeDir -Recurse -Force }
 }
@@ -1544,158 +1240,6 @@ foreach ($oleIdCase in $oleIdProbeCases) {
     if ([int]$oleIdActual -ne [int]$oleIdCase[2]) {
         throw ("OLE block id probe failed for {0}: expected id {1}, got {2}." -f $oleIdCase[0], $oleIdCase[2], $oleIdActual)
     }
-}
-
-# Line-layout guard probe: text-only comparisons miss same-text glyph shifts
-# that can overlap a sibling answer shape. Verify indexed line capture,
-# geometry, text changes, and overlap-triggered rollback.
-$layoutDecisionText = ''
-foreach ($layoutFnName in @('Get-TextRangeLineLayout', 'Get-TextRangeLayoutLineText', 'Test-TextRangeHasOverlappingSiblingText', 'Get-TextRangeSiblingOverlapIds', 'Test-TextRangeIntroducesNewSiblingOverlap', 'Test-TextRangeLayoutUnchanged', 'Get-TextRangeLayoutChangeText', 'Get-AutoSizeGeometryDrift')) {
-    # Get-AutoSizeGeometryDrift lives in the geometry module; search both ASTs.
-    $layoutFnAst = @(
-        $normalizeReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $layoutFnName }, $true)
-        $geometryReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $layoutFnName }, $true)
-    ) | Select-Object -First 1
-    if ($null -eq $layoutFnAst) { throw "Normalize guard function not found for the behavioral probe: $layoutFnName" }
-    $layoutDecisionText += "`n" + $layoutFnAst.Extent.Text
-}
-Invoke-Expression $layoutDecisionText
-$layoutBefore = @('答：', 'A', 'B')
-if (-not (Test-TextRangeLayoutUnchanged -Before $layoutBefore -After @('答：', 'A', 'B'))) { throw 'Line-layout probe: identical layouts must be unchanged.' }
-if (-not (Test-TextRangeLayoutUnchanged -Before $null -After $null)) { throw 'Line-layout probe: an unavailable capture must stay inert (unchanged).' }
-if (Test-TextRangeLayoutUnchanged -Before $layoutBefore -After @('答：', 'A')) { throw 'Line-layout probe: line-count change must be detected as a relayout.' }
-if (Test-TextRangeLayoutUnchanged -Before $layoutBefore -After @('答：', 'A、', 'B')) { throw 'Line-layout probe: same-count per-line text change must be detected as a relayout.' }
-$layoutCountChangeText = Get-TextRangeLayoutChangeText -Before $layoutBefore -After @('答：', 'A')
-if ($layoutCountChangeText -notmatch 'rendered lines 3 -> 2; first changed line 3') { throw "Line-layout probe: unexpected count-change report: $layoutCountChangeText" }
-$layoutTextChangeReport = Get-TextRangeLayoutChangeText -Before $layoutBefore -After @('答：', 'A、', 'B')
-if ($layoutTextChangeReport -notmatch 'first changed line 2') { throw "Line-layout probe: unexpected same-count change report: $layoutTextChangeReport" }
-# The mock only accepts Lines(start,length), matching PowerPoint's indexed
-# API; it also exposes COM-style bound properties for overlap checks.
-$mockLayoutLines = @(
-    [pscustomobject]@{ Text = '答： '; BoundLeft = 10.0; BoundTop = 20.0; BoundWidth = 30.0; BoundHeight = 15.0 },
-    [pscustomobject]@{ Text = 'B'; BoundLeft = 10.0; BoundTop = 35.0; BoundWidth = 12.0; BoundHeight = 15.0 }
-)
-$mockTextRange = New-Object PSObject
-$mockTextRange | Add-Member -MemberType NoteProperty -Name MockLayoutLines -Value $mockLayoutLines
-$mockTextRange | Add-Member -MemberType ScriptMethod -Name Lines -Value {
-    param([int]$Start, [int]$Length)
-    if ($Length -ne 1 -or $Start -lt 1 -or $Start -gt $this.MockLayoutLines.Count) { throw 'line index out of range' }
-    return $this.MockLayoutLines[$Start - 1]
-}
-$mockCapturedLayout = Get-TextRangeLineLayout -TextRange $mockTextRange
-if ($null -eq $mockCapturedLayout -or @($mockCapturedLayout).Count -ne 2 -or [string]$mockCapturedLayout[0].Text -cne '答：' -or [string]$mockCapturedLayout[1].Text -cne 'B' -or [double]$mockCapturedLayout[0].Width -ne 30.0) {
-    throw ("Line-layout probe: capture must request indexed lines and retain their bounds (mock captured: '{0}')." -f (($mockCapturedLayout | ForEach-Object { [string]$_.Text }) -join '|'))
-}
-
-$overlapSlide = New-Object PSObject
-$overlapShape = New-Object PSObject
-$overlapShape | Add-Member -MemberType NoteProperty -Name Id -Value 1
-$overlapShape | Add-Member -MemberType NoteProperty -Name Parent -Value $overlapSlide
-$overlapTextShape = [pscustomobject]@{ Id = 2; Left = 25.0; Top = 22.0; Width = 12.0; Height = 12.0; TextFrame2 = [pscustomobject]@{ HasText = -1 } }
-$overlapSlide | Add-Member -MemberType NoteProperty -Name Shapes -Value @($overlapShape, $overlapTextShape)
-$metricBefore = @([pscustomobject]@{ Text = 'U = U1'; Left = 10.0; Top = 20.0; Width = 50.0; Height = 16.0 })
-$metricAfter = @([pscustomobject]@{ Text = 'U = U1'; Left = 10.0; Top = 20.0; Width = 55.0; Height = 16.0 })
-# A metric wiggle inside a statically overlapping layout (the line shared
-# bounds with the sibling before and after the font write) must stay
-# eligible — 16.4 slide36's 示数 answer box kept its original 宋体 because
-# even a 37.5 pt shrink was rejected under the previous any-overlap rule.
-$overlapSlide.Shapes = @($overlapShape, $overlapTextShape)
-if (-not (Test-TextRangeLayoutUnchanged -Before $metricBefore -After $metricAfter -Shape $overlapShape)) {
-    throw 'Line-layout probe: a metric change inside a statically overlapping layout must stay eligible for normalization.'
-}
-# Glyphs growing into a sibling text shape they did not share bounds with
-# before must still be rejected — that is the relayout the guard exists for.
-$overlapNewTextShape = [pscustomobject]@{ Id = 3; Left = 62.0; Top = 22.0; Width = 12.0; Height = 12.0; TextFrame2 = [pscustomobject]@{ HasText = -1 } }
-$overlapSlide.Shapes = @($overlapShape, $overlapNewTextShape)
-if (Test-TextRangeLayoutUnchanged -Before $metricBefore -After $metricAfter -Shape $overlapShape) {
-    throw 'Line-layout probe: a glyph bound growing into a new sibling text shape must be rejected.'
-}
-# Unreadable line bounds must fall back to the conservative any-overlap rule.
-if (-not (Test-TextRangeIntroducesNewSiblingOverlap -Shape $overlapShape -Before @([pscustomobject]@{ Text = 'U = U1' }) -After $metricAfter)) {
-    throw 'Line-layout probe: unreadable before-bounds must fall back to the conservative overlap rule.'
-}
-$overlapSlide.Shapes = @($overlapShape)
-if (-not (Test-TextRangeLayoutUnchanged -Before $metricBefore -After $metricAfter -Shape $overlapShape)) {
-    throw 'Line-layout probe: a font metric change without a sibling overlap must remain eligible for normalization.'
-}
-
-# Slide-kind probe: an appendix text page is text-only. 16.4 slide27 (dense
-# 楷体 usage list plus two small circuit pictures, both under the 120000 pt^2
-# large-visual threshold) was styled as an appendix and kept its original
-# fonts; any visible picture/media/group must classify the page as content.
-$slideKindFnText = ''
-foreach ($slideKindFnName in @('Get-SlideTextSummary', 'Test-FactsHaveLargeVisual', 'Test-FactsHaveAnyVisual', 'Test-IsSectionTitleSlide', 'Test-IsExtensionSectionText', 'Test-IsExerciseOrQuestionText', 'Get-SlideKind')) {
-    $slideKindFnAst = $normalizeReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $slideKindFnName }, $true) | Select-Object -First 1
-    if ($null -eq $slideKindFnAst) { throw "Slide-kind guard function not found for the behavioral probe: $slideKindFnName" }
-    $slideKindFnText += "`n" + $slideKindFnAst.Extent.Text
-}
-$script:MsoPicture = 13
-$script:MsoMedia = 16
-$script:MsoGroup = 6
-$script:MsoTrue = -1
-$script:MsoFalse = 0
-Invoke-Expression $slideKindFnText
-$s27UsageText = '滑动变阻器的使用：1、连接“一上一下”的接线柱；2、金属杆的两端是等效的。 关键是看接了电阻线圈的哪一端？ 有效电阻是哪一段？ 3、闭合开关前，阻值调至最大。滑片移到电阻线圈的另一端。'
-$s27Facts = @(
-    [pscustomobject]@{ Type = 13; Visible = -1; Width = 370.0; Height = 193.0; HasText = 0; Text = '' },
-    [pscustomobject]@{ Type = 13; Visible = -1; Width = 301.0; Height = 166.0; HasText = 0; Text = '' },
-    [pscustomobject]@{ Type = 17; Visible = -1; Width = 615.0; Height = 373.0; HasText = -1; Text = $s27UsageText }
-)
-$kindWithPictures = Get-SlideKind -Slide $null -SlideNumber 27 -Facts $s27Facts
-if ($kindWithPictures -cne 'Normal') {
-    throw "Slide-kind probe: a dense text page carrying small pictures must normalize as content, got '$kindWithPictures' (16.4 slide27 regression)."
-}
-$kindTextOnly = Get-SlideKind -Slide $null -SlideNumber 27 -Facts @($s27Facts[2])
-if ($kindTextOnly -cne 'AppendixText') {
-    throw "Slide-kind probe: a text-only dense page must stay a preserved appendix page, got '$kindTextOnly'."
-}
-$kindLargeVisual = Get-SlideKind -Slide $null -SlideNumber 5 -Facts @(
-    [pscustomobject]@{ Type = 13; Visible = -1; Width = 400.0; Height = 400.0; HasText = 0; Text = '' },
-    $s27Facts[2]
-)
-if ($kindLargeVisual -cne 'Normal') {
-    throw "Slide-kind probe: a dense text page with a large visual must normalize as content, got '$kindLargeVisual'."
-}
-
-# AutoSize geometry drift probe: the rollback trigger measures the max
-# per-axis delta across Left/Top/Width/Height. A partial-axis rewrite or an
-# average would silently let an AutoSize reflow through (18.2 AutoSize class).
-$driftShape = [pscustomobject]@{ Left = 100.0; Top = 50.0; Width = 300.0; Height = 80.0 }
-$zeroDrift = Get-AutoSizeGeometryDrift -Shape $driftShape -Left 100.0 -Top 50.0 -Width 300.0 -Height 80.0
-if ([Math]::Abs([double]$zeroDrift) -gt 0.0) { throw 'Geometry drift probe: identical geometry must yield zero drift.' }
-$axisDrift = Get-AutoSizeGeometryDrift -Shape $driftShape -Left 100.06 -Top 50.0 -Width 300.0 -Height 80.0
-if ([Math]::Abs([double]$axisDrift - 0.06) -gt 0.000001) { throw "Geometry drift probe: single-axis drift mismatch: $axisDrift" }
-$maxAxisDrift = Get-AutoSizeGeometryDrift -Shape $driftShape -Left 99.0 -Top 50.0 -Width 300.5 -Height 80.0
-if ([Math]::Abs([double]$maxAxisDrift - 1.0) -gt 0.000001) { throw "Geometry drift probe: max-across-axes semantics violated: $maxAxisDrift" }
-
-# Formula latin-family decision probe: formula-like text must resolve to the
-# math family so serif italic letterforms keep I distinct from lowercase l
-# (15.5 slide18 shipped Arial and read as "l"); body text and URL-like text
-# stay on the latin UI family. The decider is IEX'd into THIS scope, so the
-# $script:Style swap below is its execution environment and is restored after.
-foreach ($familyFnName in @('Test-IsFormulaCandidateText', 'Test-IsFormulaFragmentText', 'Get-NormalizeLatinFontFamily', 'Get-FittedOverflowFontSize')) {
-    $familyFnAst = $normalizeReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $familyFnName }, $true) | Select-Object -First 1
-    if ($null -eq $familyFnAst) { throw "Normalize font-family function not found for the behavioral probe: $familyFnName" }
-    Invoke-Expression $familyFnAst.Extent.Text
-}
-$probeStyleBackup = Get-Variable -Name Style -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-$script:Style = [pscustomobject]@{ FontMath = 'Cambria Math'; FontLatin = 'Arial' }
-try {
-    if ((Get-NormalizeLatinFontFamily -Text 'I = I1 = I2') -ne 'Cambria Math') { throw 'Formula family probe: I = I1 = I2 must resolve to the math font.' }
-    if ((Get-NormalizeLatinFontFamily -Text 'IA =IB =IC？') -ne 'Cambria Math') { throw 'Formula family probe: subscripted quantity symbols must resolve to the math font.' }
-    if ((Get-NormalizeLatinFontFamily -Text '电源电压 U ___ U灯') -ne 'Cambria Math') { throw 'Formula family probe: a fill-in-blank fragment with CJK subscripts must resolve to the math font.' }
-    if ((Get-NormalizeLatinFontFamily -Text '∴  UCE ___UAD') -ne 'Cambria Math') { throw 'Formula family probe: a fill-in-blank fragment with uppercase subscripts must resolve to the math font.' }
-    if ((Get-NormalizeLatinFontFamily -Text 'kV ___ mV') -ne 'Arial') { throw 'Formula family probe: unit conversion blanks must stay on the latin UI font.' }
-    if ((Get-NormalizeLatinFontFamily -Text '答：______') -ne 'Arial') { throw 'Formula family probe: a CJK-only answer blank must stay on the latin UI font.' }
-    if ((Get-NormalizeLatinFontFamily -Text '一、教学目标') -ne 'Arial') { throw 'Formula family probe: body text must stay on the latin UI font.' }
-    if ((Get-NormalizeLatinFontFamily -Text 'https://example.com/I=1') -ne 'Arial') { throw 'Formula family probe: URL-like text must stay on the latin UI font.' }
-    $fittedProbe = Get-FittedOverflowFontSize -CurrentSize 28 -TargetWidth 586 -TargetHeight 99.2 -ShapeWidth 570.2 -ShapeHeight 105 -MinimumSize 24
-    if ([double]$fittedProbe -ne 26.5) { throw "Fit-size probe: expected the 16.1 slide12 class overflow to fit at 26.5 pt, got $fittedProbe." }
-    if ($null -ne (Get-FittedOverflowFontSize -CurrentSize 20 -TargetWidth 586 -TargetHeight 99.2 -ShapeWidth 570.2 -ShapeHeight 105 -MinimumSize 24)) { throw 'Fit-size probe: a below-minimum fitted size must be rejected.' }
-    if ($null -ne (Get-FittedOverflowFontSize -CurrentSize 28 -TargetWidth 100 -TargetHeight 99.2 -ShapeWidth 570.2 -ShapeHeight 105 -MinimumSize 24)) { throw 'Fit-size probe: a non-overflowing target must not be fitted.' }
-    if ($null -ne (Get-FittedOverflowFontSize -CurrentSize 0 -TargetWidth 586 -TargetHeight 99.2 -ShapeWidth 570.2 -ShapeHeight 105 -MinimumSize 24)) { throw 'Fit-size probe: an unavailable author size must be rejected.' }
-} finally {
-    Set-Variable -Name Style -Scope Script -Value $probeStyleBackup -ErrorAction SilentlyContinue
 }
 
 # OMML size-fit decision probe: the OLE batch must shrink renderer-laid-out
@@ -1857,29 +1401,6 @@ foreach ($needle in @('Measure-FormulaShapeRenderBoundsByName', '-ShrinkOnly', '
 $whitelistApplierText = Get-Content (Join-Path $root 'tools\Apply-FormulaOmmlWhitelist.ps1') -Raw
 foreach ($needle in @('shapeId={0}', 'FormulaOmmlInserted')) {
     if ($whitelistApplierText -notlike "*$needle*") { throw "Whitelist applier wiring probe: '$needle' missing from Apply-FormulaOmmlWhitelist.ps1." }
-}
-
-# Geometry-restore lock probe: retry gating must classify lock conflicts by
-# HRESULT (0x80070020/21) with the bilingual phrases as fallback — the 5.1
-# fallback host throws localized IO messages (zh-CN: 正由另一进程使用), which
-# the English-only match previously failed on the first attempt, leaving
-# SaveAs-relaid geometry unrestored in the delivered copy.
-$lockTestFnAst = $geometryReorderAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-GeometryRestoreLockConflict' }, $true) | Select-Object -First 1
-if ($null -eq $lockTestFnAst) { throw 'Test-GeometryRestoreLockConflict function definition not found for the behavioral probe.' }
-Invoke-Expression $lockTestFnAst.Extent.Text
-$lockProbeCases = @(
-    @('sharing violation HRESULT', (New-Object System.IO.IOException('x', -2147024864)), $true),
-    @('lock violation HRESULT', (New-Object System.IO.IOException('x', -2147024863)), $true),
-    @('english lock message', (New-Object Exception('The process cannot access the file because it is being used by another process.')), $true),
-    @('chinese lock message', (New-Object Exception('文件“x.pptx”正由另一进程使用，因此该进程无法访问此文件。')), $true),
-    @('wrapped inner conflict', (New-Object Exception('wrapper', (New-Object System.IO.IOException('inner', -2147024864)))), $true),
-    @('unrelated io failure', (New-Object System.IO.FileNotFoundException('File not found: x.pptx')), $false)
-)
-foreach ($lockCase in $lockProbeCases) {
-    $lockActual = Test-GeometryRestoreLockConflict -Exception $lockCase[1]
-    if ([bool]$lockActual -ne [bool]$lockCase[2]) {
-        throw ("Geometry lock probe failed for {0}: expected {1}, got {2}." -f $lockCase[0], $lockCase[2], $lockActual)
-    }
 }
 
 $aiImportContent = Get-Content -LiteralPath (Join-Path $root 'tools\Import-PptxAiReviewResult.ps1') -Raw -Encoding UTF8
