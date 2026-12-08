@@ -1,5 +1,6 @@
 using PptKit.Core.Engine;
 using PptKit.Core.Model;
+using PptKit.Core.OpenXml;
 using PptKit.Core.Spec;
 using System.Text;
 using System.Text.Json;
@@ -45,8 +46,30 @@ try
             var outPath = options.TryGetValue("out", out var o) && !string.IsNullOrWhiteSpace(o)
                 ? Path.GetFullPath(o)
                 : Path.Combine(repoRoot, "templates", "physics-16x9.potx");
-            PptKit.Core.OpenXml.TemplateBuilder.BuildPhysicsTemplate(spec, outPath);
+            TemplateBuilder.BuildPhysicsTemplate(spec, outPath);
             Console.WriteLine($"Exported PowerPoint template to: {outPath}");
+            return 0;
+        }
+
+        case "export-roles":
+        {
+            var input = RequireOption(options, "input");
+            var overrides = LoadOptionalRoles(options);
+            var roles = engine.ExportSlideRoles(input, overrides);
+            WriteOptionalJson(options, "json", roles, jsonOptions);
+            foreach (var item in roles)
+            {
+                Console.WriteLine($"  slide {item.SlideNumber,2} [{item.Role,-8}] shapes={item.ShapeCount,2} layout={item.LayoutName ?? "(none)"} | {item.PreviewText}");
+            }
+            return 0;
+        }
+
+        case "dump-styles":
+        {
+            var input = RequireOption(options, "input");
+            var rows = engine.DumpResolvedStyles(input);
+            WriteOptionalJson(options, "json", rows, jsonOptions);
+            Console.WriteLine($"Dumped {rows.Count} resolved text run(s) from {Path.GetFileName(input)}.");
             return 0;
         }
 
@@ -55,12 +78,29 @@ try
             var input = RequireOption(options, "input");
             var ruleFilter = ParseRuleFilter(options);
             var strict = options.ContainsKey("strict");
-            var report = engine.Lint(input, ruleFilter);
+            options.TryGetValue("profile", out var profile);
+            var roles = LoadOptionalRoles(options);
+            var baseline = LoadOptionalBaseline(options);
+
+            var report = engine.Lint(input, new LintOptions(ruleFilter, profile, roles, baseline));
 
             WriteOptionalJson(options, "json", report, jsonOptions);
+            if (options.TryGetValue("export-baseline", out var blOut) && !string.IsNullOrWhiteSpace(blOut) && blOut != "true")
+            {
+                PptKitEngine.ExportBaselineFingerprints(report, blOut);
+                Console.WriteLine($"Exported baseline fingerprints to: {Path.GetFullPath(blOut)}");
+            }
+            if (options.TryGetValue("teacher-checklist", out var clOut) && !string.IsNullOrWhiteSpace(clOut) && clOut != "true")
+            {
+                var fullCl = Path.GetFullPath(clOut);
+                Directory.CreateDirectory(Path.GetDirectoryName(fullCl)!);
+                File.WriteAllText(fullCl, PptKitEngine.GenerateTeacherChecklistMarkdown(report, spec).Replace("\r\n", "\n"), new UTF8Encoding(false));
+                Console.WriteLine($"Exported teacher checklist to: {fullCl}");
+            }
+
             PrintLintSummary(report);
 
-            if (strict && !report.StrictPassed) return 1;
+            if (strict && !report.MechanicalGatePassed) return 1;
             return 0;
         }
 
@@ -68,7 +108,8 @@ try
         {
             var input = RequireOption(options, "input");
             var ruleFilter = ParseRuleFilter(options);
-            var plan = engine.Plan(input, ruleFilter);
+            var roles = LoadOptionalRoles(options);
+            var plan = engine.Plan(input, ruleFilter, roles);
 
             WriteOptionalJson(options, "json", plan, jsonOptions);
             Console.WriteLine($"Plan for {Path.GetFileName(plan.SourcePath)}: {plan.TotalChanges} planned change(s) across {plan.EnabledRules.Count} rule(s).");
@@ -84,11 +125,12 @@ try
             var input = RequireOption(options, "input");
             var output = RequireOption(options, "output");
             var ruleFilter = ParseRuleFilter(options);
-            var report = engine.ApplyAndVerify(input, output, ruleFilter);
+            var roles = LoadOptionalRoles(options);
+            var report = engine.ApplyAndVerify(input, output, ruleFilter, roles);
 
             WriteOptionalJson(options, "json", report, jsonOptions);
             Console.WriteLine($"Apply {Path.GetFileName(report.SourcePath)} -> {report.OutputPath}");
-            Console.WriteLine($"  Planned={report.PlannedChangeCount}, Applied={report.AppliedChangeCount}, Invariants={(report.InvariantCheck.Passed ? "PASSED" : $"FAILED({report.InvariantCheck.BlockerCount})")}, Verification={(report.VerificationPassed ? "PASSED" : "FAILED")}");
+            Console.WriteLine($"  Planned={report.PlannedChangeCount}, Applied={report.AppliedChangeCount}, Invariants+WriteGuard={(report.InvariantCheck.Passed ? "PASSED" : $"FAILED({report.InvariantCheck.BlockerCount})")}, Verification={(report.VerificationPassed ? "PASSED" : "FAILED")}");
             PrintLintSummary(report.PostApplyLint);
 
             return report.VerificationPassed ? 0 : 1;
@@ -99,7 +141,7 @@ try
             var input = RequireOption(options, "input");
             var output = RequireOption(options, "output");
             options.TryGetValue("assets", out var assetsDir);
-            var report = PptKit.Core.OpenXml.BrandRefreshProcessor.Apply(spec, input, output, assetsDir);
+            var report = BrandRefreshProcessor.Apply(spec, input, output, assetsDir);
 
             WriteOptionalJson(options, "json", report, jsonOptions);
             Console.WriteLine($"BrandRefresh {Path.GetFileName(report.SourcePath)} -> {report.OutputPath}");
@@ -127,12 +169,25 @@ static void PrintHelp()
 {
     Console.WriteLine("pptkit - Deterministic OpenXML spec linter & planned fixer for physics-ppt-toolkit");
     Console.WriteLine("Commands:");
-    Console.WriteLine("  pptkit lint --input <file.pptx> [--rules <id1,id2>] [--strict] [--json <out.json>] [--repo <root>]");
-    Console.WriteLine("  pptkit plan --input <file.pptx> [--rules <id1,id2>] [--json <plan.json>] [--repo <root>]");
-    Console.WriteLine("  pptkit apply --input <src.pptx> --output <dst.pptx> [--rules <id1,id2>] [--json <report.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit lint --input <file.pptx> [--rules <ids>] [--profile style-only] [--roles <roles.json>] [--baseline <bl.json>] [--export-baseline <out.json>] [--teacher-checklist <out.md>] [--strict] [--json <out.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit export-roles --input <file.pptx> [--json <roles.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit plan --input <file.pptx> [--rules <ids>] [--roles <roles.json>] [--json <plan.json>] [--repo <root>]");
+    Console.WriteLine("  pptkit apply --input <src.pptx> --output <dst.pptx> [--rules <ids>] [--roles <roles.json>] [--json <report.json>] [--repo <root>]");
     Console.WriteLine("  pptkit brand-refresh --input <src.pptx> --output <dst.pptx> [--assets <dir>] [--json <report.json>] [--repo <root>]");
     Console.WriteLine("  pptkit export-rules-doc [--out <path.md>] [--repo <root>]");
     Console.WriteLine("  pptkit export-template [--out <path.potx>] [--repo <root>]");
+}
+
+static IReadOnlyDictionary<int, SlideRole>? LoadOptionalRoles(Dictionary<string, string> options)
+{
+    if (!options.TryGetValue("roles", out var p) || string.IsNullOrWhiteSpace(p) || p == "true") return null;
+    return PptKitEngine.LoadRoleOverrides(p);
+}
+
+static IReadOnlySet<string>? LoadOptionalBaseline(Dictionary<string, string> options)
+{
+    if (!options.TryGetValue("baseline", out var p) || string.IsNullOrWhiteSpace(p) || p == "true") return null;
+    return PptKitEngine.LoadBaselineFingerprints(p);
 }
 
 static Dictionary<string, string> ParseOptions(string[] tokens)
@@ -182,6 +237,7 @@ static void WriteOptionalJson<T>(Dictionary<string, string> options, string key,
 static void PrintLintSummary(LintReport report)
 {
     Console.WriteLine($"Lint Summary: {Path.GetFileName(report.PptxPath)} ({report.SlideCount} slides, sha256={report.PptxSha256[..12]}...)");
+    Console.WriteLine($"  MechanicalGate={(report.MechanicalGatePassed ? "PASSED" : "VIOLATED")} | TeacherChecklist={report.TeacherChecklistRules} | BaselineSuppressed={report.BaselineSuppressedFindings}");
     Console.WriteLine($"  Rules: Compliant={report.CompliantRules}, Violated={report.ViolatedRules}, NotApplicable={report.NotApplicableRules}, Indeterminate={report.IndeterminateRules}, ApprovedException={report.ApprovedExceptionRules}");
     foreach (var rule in report.Rules)
     {

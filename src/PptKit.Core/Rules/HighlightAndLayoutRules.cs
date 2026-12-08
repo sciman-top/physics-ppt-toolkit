@@ -25,26 +25,24 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
         "FFDB93", "FFD966"
     };
 
-    private static string? ClassifyHighlightShape(XElement sp)
+    internal static string? ClassifyHighlightShape(
+        EffectiveStyleResolver resolver,
+        SlidePart slidePart,
+        XDocument slideDoc,
+        XElement sp)
     {
         // Only shapes with actual text are eligible highlight boxes (empty color swatches/diagrams stay untouched).
         var text = string.Concat(sp.Descendants(OpenXmlNamespaces.A + "t").Select(t => t.Value));
         if (string.IsNullOrWhiteSpace(text)) return null;
 
-        var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
-        var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
-            ?.Element(OpenXmlNamespaces.A + "srgbClr")
-            ?.Attribute("val")?.Value;
+        var fillHex = resolver.ResolveShapeFillHex(slidePart, slideDoc, sp);
         if (string.IsNullOrEmpty(fillHex)) return null;
 
         if (LegacyConclusionFills.Contains(fillHex)) return "Conclusion";
         if (MediaTagFills.Contains(fillHex)) return "MediaTag";
         if (fillHex.Equals("FFFFFF", StringComparison.OrdinalIgnoreCase))
         {
-            var borderHex = spPr?.Element(OpenXmlNamespaces.A + "ln")
-                ?.Element(OpenXmlNamespaces.A + "solidFill")
-                ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                ?.Attribute("val")?.Value;
+            var borderHex = resolver.ResolveLineColorHex(slidePart, slideDoc, sp);
             if (!string.IsNullOrEmpty(borderHex) && LegacyConclusionBordersOnWhite.Contains(borderHex))
                 return "Conclusion";
         }
@@ -74,13 +72,11 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
             foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
             {
                 idx++;
-                var boxClass = ClassifyHighlightShape(sp);
+                var boxClass = ClassifyHighlightShape(ctx.StyleResolver, slide.SlidePart, slide.Document, sp);
                 if (boxClass is null) continue;
 
                 var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
-                var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
-                    ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value ?? string.Empty;
+                var fillHex = ctx.StyleResolver.ResolveShapeFillHex(slide.SlidePart, slide.Document, sp) ?? string.Empty;
                 var isConclusion = boxClass == "Conclusion";
 
                 discovered++;
@@ -93,9 +89,7 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
                     issues.Add($"fill=#{fillHex} (expected #{expectedFill})");
 
                 var ln = spPr?.Element(OpenXmlNamespaces.A + "ln");
-                var borderHex = ln?.Element(OpenXmlNamespaces.A + "solidFill")
-                    ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value;
+                var borderHex = ctx.StyleResolver.ResolveLineColorHex(slide.SlidePart, slide.Document, sp);
                 if (!string.Equals(borderHex, targetBorder, StringComparison.OrdinalIgnoreCase))
                     issues.Add($"border=#{(borderHex ?? "none")} (expected #{targetBorder})");
 
@@ -153,22 +147,18 @@ public sealed class HighlightBoxUnifiedRule : IPptRule
             foreach (var sp in spTree.Elements(OpenXmlNamespaces.P + "sp"))
             {
                 idx++;
-                var boxClass = ClassifyHighlightShape(sp);
+                var boxClass = ClassifyHighlightShape(ctx.StyleResolver, slide.SlidePart, slide.Document, sp);
                 if (boxClass is null) continue;
 
                 var spPr = sp.Element(OpenXmlNamespaces.P + "spPr");
-                var fillHex = spPr?.Element(OpenXmlNamespaces.A + "solidFill")
-                    ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value ?? string.Empty;
+                var fillHex = ctx.StyleResolver.ResolveShapeFillHex(slide.SlidePart, slide.Document, sp) ?? string.Empty;
                 var isConclusion = boxClass == "Conclusion";
 
                 var (shapeId, shapeName) = SlideRoleClassifier.GetShapeIdentity(sp, idx);
                 var expectedFill = isConclusion ? targetFill : targetChipFill;
 
                 var ln = spPr?.Element(OpenXmlNamespaces.A + "ln");
-                var borderHex = ln?.Element(OpenXmlNamespaces.A + "solidFill")
-                    ?.Element(OpenXmlNamespaces.A + "srgbClr")
-                    ?.Attribute("val")?.Value;
+                var borderHex = ctx.StyleResolver.ResolveLineColorHex(slide.SlidePart, slide.Document, sp);
                 var widthOk = long.TryParse(ln?.Attribute("w")?.Value, out var actualW) && Math.Abs(actualW - targetWidthEmu) <= 3175;
                 var prstGeom = spPr?.Element(OpenXmlNamespaces.A + "prstGeom");
                 var prst = prstGeom?.Attribute("prst")?.Value;

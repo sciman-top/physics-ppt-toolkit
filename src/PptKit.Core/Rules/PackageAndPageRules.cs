@@ -105,18 +105,21 @@ public sealed class AdvanceOnClickRule : IPptRule
         foreach (var slide in ctx.Slides)
         {
             inspected++;
-            var transition = slide.Document.Root?.Element(OpenXmlNamespaces.P + "transition");
-            var advClick = transition?.Attribute("advClick")?.Value;
-            // In PresentationML, omitted p:transition or omitted advClick defaults to true (1).
-            var isDisabled = string.Equals(advClick, "0", StringComparison.Ordinal)
-                          || string.Equals(advClick, "false", StringComparison.OrdinalIgnoreCase);
+            var transitions = FindSlideTransitionElements(slide.Document.Root);
+            var isDisabled = transitions.Count > 0 && transitions.All(t =>
+            {
+                var advClick = t.Attribute("advClick")?.Value;
+                return string.Equals(advClick, "0", StringComparison.Ordinal)
+                    || string.Equals(advClick, "false", StringComparison.OrdinalIgnoreCase);
+            });
 
             if (!isDisabled)
             {
+                var firstAttr = transitions.FirstOrDefault()?.Attribute("advClick")?.Value;
                 findings.Add(new RuleFinding(
                     RuleId, slide.SlideNumber, $"Slide {slide.SlideNumber}", null,
                     RuleStatus.Violated, FindingSeverity.Error,
-                    "advClick=0", advClick ?? "(default=1)",
+                    "advClick=0", firstAttr ?? "(default=1)",
                     "Slide allows click-to-advance; violates anti-misclick classroom invariant."));
             }
         }
@@ -131,12 +134,16 @@ public sealed class AdvanceOnClickRule : IPptRule
 
         foreach (var slide in ctx.Slides)
         {
-            var transition = slide.Document.Root?.Element(OpenXmlNamespaces.P + "transition");
-            var advClick = transition?.Attribute("advClick")?.Value;
-            var isDisabled = string.Equals(advClick, "0", StringComparison.Ordinal)
-                          || string.Equals(advClick, "false", StringComparison.OrdinalIgnoreCase);
+            var transitions = FindSlideTransitionElements(slide.Document.Root);
+            var isDisabled = transitions.Count > 0 && transitions.All(t =>
+            {
+                var advClick = t.Attribute("advClick")?.Value;
+                return string.Equals(advClick, "0", StringComparison.Ordinal)
+                    || string.Equals(advClick, "false", StringComparison.OrdinalIgnoreCase);
+            });
             if (!isDisabled)
             {
+                var firstAttr = transitions.FirstOrDefault()?.Attribute("advClick")?.Value;
                 changes.Add(new PlannedChange(
                     RuleId,
                     slide.SlideNumber,
@@ -145,7 +152,7 @@ public sealed class AdvanceOnClickRule : IPptRule
                     null,
                     null,
                     "p:transition/@advClick",
-                    advClick ?? "(default=1)",
+                    firstAttr ?? "(default=1)",
                     "0",
                     "Disable AdvanceOnClick while preserving existing transition effects and auto-advance timing."));
             }
@@ -171,12 +178,12 @@ public sealed class AdvanceOnClickRule : IPptRule
             var root = xdoc.Root;
             if (root is null) continue;
 
-            var transition = root.Element(OpenXmlNamespaces.P + "transition");
-            if (transition is null)
+            var transitions = FindSlideTransitionElements(root);
+            if (transitions.Count == 0)
             {
                 // Explicitly preserve spd="slow" (COM ppTransitionSpeedSlow=1) when creating a new transition
                 // element on slides that originally had none; omitting spd defaults to "fast" (3) in PresentationML.
-                transition = new XElement(OpenXmlNamespaces.P + "transition",
+                var transition = new XElement(OpenXmlNamespaces.P + "transition",
                     new XAttribute("spd", "slow"),
                     new XAttribute("advClick", "0"));
                 // PresentationML schema order: cSld -> clrMapOvr -> transition -> timing -> extLst
@@ -191,7 +198,12 @@ public sealed class AdvanceOnClickRule : IPptRule
             }
             else
             {
-                transition.SetAttributeValue("advClick", "0");
+                // Update direct p:transition and/or mc:AlternateContent Choice+Fallback p:transition in place
+                // without inserting a duplicate transition element that violates CT_Slide schema.
+                foreach (var t in transitions)
+                {
+                    t.SetAttributeValue("advClick", "0");
+                }
             }
 
             slidePart.Slide = new DocumentFormat.OpenXml.Presentation.Slide(xdoc.ToString(SaveOptions.DisableFormatting));
@@ -200,5 +212,20 @@ public sealed class AdvanceOnClickRule : IPptRule
         }
 
         return applied;
+    }
+
+    private static List<XElement> FindSlideTransitionElements(XElement? slideRoot)
+    {
+        var result = new List<XElement>();
+        if (slideRoot is null) return result;
+
+        var direct = slideRoot.Element(OpenXmlNamespaces.P + "transition");
+        if (direct is not null) result.Add(direct);
+
+        foreach (var ac in slideRoot.Elements(OpenXmlNamespaces.Mc + "AlternateContent"))
+        {
+            result.AddRange(ac.Descendants(OpenXmlNamespaces.P + "transition"));
+        }
+        return result;
     }
 }

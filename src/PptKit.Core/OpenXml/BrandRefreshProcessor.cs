@@ -396,15 +396,7 @@ public static class BrandRefreshProcessor
                 {
                     case SlideRole.Cover:
                     {
-                        if (trimmed == "比热容")
-                        {
-                            foreach (var r in runs) ApplyRunLook(r, HexGold, null, null, null, null);
-                        }
-                        else if (trimmed == "广州番禺王耀强")
-                        {
-                            foreach (var r in runs) ApplyRunLook(r, HexSubtitle, null, null, null, null);
-                        }
-                        else if (trimmed.Length <= 16 && !CoverMetaSkipRegex.IsMatch(trimmed))
+                        if (trimmed.Length <= 16 && !CoverMetaSkipRegex.IsMatch(trimmed))
                         {
                             var titleSize = Math.Min(68, Math.Max(52, (int)Math.Round(0.36 * slideW / Math.Max(1, trimmed.Length))));
                             foreach (var r in runs) ApplyRunLook(r, HexGold, titleSize * 100, bold: true, eaFont: null, latinFont: null);

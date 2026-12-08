@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
-  "standard": "GB/T 3102 / ISO 80000-2 (Junior-High Physics)",
-  "updatedAt": "2026-11-27",
+  "standard": "GB/T 3101 / GB/T 3102 / ISO 80000-2 (Junior-High Physics)",
+  "updatedAt": "2026-12-08",
   "italicRequired": {
     "quantitySymbols": [
-      "m", "V", "ρ", "F", "G", "s", "S", "h", "l", "t", "T", "v", "p",
-      "W", "P", "η", "U", "I", "R", "Q", "c", "q", "f", "u", "n", "k"
+      "m", "V", "ρ", "F", "G", "g", "s", "S", "h", "l", "L", "r", "d", "t", "T",
+      "v", "p", "W", "P", "E", "η", "U", "I", "R", "Q", "c", "q", "f", "u", "n",
+      "k", "λ", "α", "β", "θ", "B"
     ],
+    "physicalConstants": ["g", "c"],
     "geometryAndVariables": [
       "A", "B", "C", "D", "O", "F", "x", "y", "z"
     ],
@@ -16,8 +18,10 @@
   },
   "uprightRequired": {
     "units": [
-      "m", "cm", "mm", "km", "dm",
-      "s", "min", "h",
+      "m", "cm", "mm", "km", "dm", "μm", "nm",
+      "m²", "cm²", "mm²", "dm²",
+      "m³", "dm³", "cm³", "mm³", "L", "mL",
+      "s", "ms", "min", "h",
       "g", "kg", "t", "mg",
       "N", "Pa", "kPa", "MPa",
       "J", "kJ", "MJ",
@@ -27,8 +31,13 @@
       "Ω", "kΩ", "MΩ",
       "℃", "°C", "K",
       "Hz", "kHz", "MHz",
-      "dB", "kW·h", "m/s", "km/h", "kg/m³", "g/cm³", "J/(kg·℃)"
+      "dB",
+      "kW·h", "W·s", "N·m", "N/kg", "J/kg", "kJ/kg", "J/m³",
+      "m/s", "km/h", "km/s", "m/min",
+      "kg/m³", "g/cm³",
+      "J/(kg·°C)", "J/(kg·℃)"
     ],
+    "noSpaceUnits": ["°", "′", "″", "%"],
     "siPrefixes": ["G", "M", "k", "d", "c", "m", "μ", "n"],
     "mathConstantsAndFunctions": ["sin", "cos", "tan", "π", "e", "Δ"],
     "chemicalSymbols": ["H", "O", "C", "N", "Fe", "Cu", "Al", "Zn", "Ag", "Au", "Hg", "U", "H2O", "CO2"],
@@ -39,12 +48,57 @@
     ],
     "circuitMeterLabels": ["A", "V"]
   },
+  "forbiddenUnitCaseVariants": [
+    { "bad": "Kg", "expected": "kg" },
+    { "bad": "KG", "expected": "kg" },
+    { "bad": "Km", "expected": "km" },
+    { "bad": "KM", "expected": "km" },
+    { "bad": "Cm", "expected": "cm" },
+    { "bad": "CM", "expected": "cm" },
+    { "bad": "Mm", "expected": "mm" },
+    { "bad": "MM", "expected": "mm" },
+    { "bad": "pa", "expected": "Pa" },
+    { "bad": "PA", "expected": "Pa" },
+    { "bad": "kpa", "expected": "kPa" },
+    { "bad": "KPa", "expected": "kPa" },
+    { "bad": "KPA", "expected": "kPa" },
+    { "bad": "hz", "expected": "Hz" },
+    { "bad": "HZ", "expected": "Hz" },
+    { "bad": "khz", "expected": "kHz" },
+    { "bad": "KHz", "expected": "kHz" },
+    { "bad": "kw", "expected": "kW" },
+    { "bad": "KW", "expected": "kW" },
+    { "bad": "Kw", "expected": "kW" },
+    { "bad": "kwh", "expected": "kW·h" },
+    { "bad": "KWh", "expected": "kW·h" },
+    { "bad": "KW·h", "expected": "kW·h" },
+    { "bad": "kWh", "expected": "kW·h" },
+    { "bad": "kv", "expected": "kV" },
+    { "bad": "KV", "expected": "kV" },
+    { "bad": "mv", "expected": "mV" },
+    { "bad": "ma", "expected": "mA" },
+    { "bad": "kj", "expected": "kJ" },
+    { "bad": "KJ", "expected": "kJ" },
+    { "bad": "ml", "expected": "mL" },
+    { "bad": "ML", "expected": "mL" }
+  ],
+  "preferredEncoding": {
+    "celsius": "°C",
+    "compoundUnitDot": "·",
+    "multiplySign": "×",
+    "minusSign": "−",
+    "ohmSign": "Ω",
+    "forbiddenOhmSign": "Ω",
+    "forbiddenBulletAsUnitDot": "•"
+  },
   "formattingRules": {
     "forbidSpaceInsideCelsius": true,
     "spaceBetweenNumberAndUnitInProse": true,
+    "allowItalicPiInOmml": true,
+    "classroomBoldIntentionalDeviation": true,
     "bodyInlineUnitFont": "Arial",
     "formulaUnitFont": "Cambria Math",
     "formulaEastAsianSubscriptFont": "宋体",
-    "latexUnitWrapperPattern": "\\\\(?:text|mathrm)\\{[A-Za-zΩ℃°·/\\(\\)\\-]+\\}"
+    "latexUnitWrapperPattern": "\\\\(?:text|mathrm)\\{[A-Za-zΩ℃°·/\\(\\)\\-²³]+\\}"
   }
 }

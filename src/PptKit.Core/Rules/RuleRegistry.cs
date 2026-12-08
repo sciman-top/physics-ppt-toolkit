@@ -9,16 +9,25 @@ public static class RuleRegistry
     [
         new PackageOpenXmlValidRule(),
         new SlideAspectRatioRule(),
+        new SlideBackgroundConsistencyRule(),
         new AdvanceOnClickRule(),
+        new VideoSlideTextStyleRule(),
         new FormulaNoActiveOleRule(),
         new FormulaOmmlStyleRule(),
         new CelsiusSpaceRule(),
         new UprightUnitsRule(),
+        new UnitCaseRule(),
+        new NumberUnitSpaceRule(),
+        new SymbolEncodingRule(),
         new FontFamilyRule(),
+        new TitleSizeRangeRule(),
         new FontSizeCapRule(),
         new FontSizeMinRule(),
         new BoldVisibilityRule(),
+        new ColorContrastRule(),
+        new TableReadabilityRule(),
         new HighlightBoxUnifiedRule(),
+        new HighlightBoxCountLimitRule(),
         new DecorativeEffectsRule(),
         new LayoutBoundsRule(),
         new LayoutPictureOverlapRule(),
@@ -44,7 +53,7 @@ public static class RuleRegistry
                     RuleStatus.Indeterminate,
                     FindingSeverity.Info,
                     def.TargetState,
-                    "ManualReview / NotDeterministicallyVerified",
-                    $"Rule '{def.Id}' requires {def.VerificationMethod}; cannot be silently marked Compliant.")
+                    def.IsTeacherChecklist ? "TeacherChecklist (manual teaching confirmation)" : "ManualReview / NotDeterministicallyVerified",
+                    $"Rule '{def.Id}' belongs to channel '{def.EffectiveChannel}' and requires {def.VerificationMethod}.")
             ]);
 }

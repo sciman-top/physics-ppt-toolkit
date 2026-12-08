@@ -27,7 +27,19 @@ public sealed record RuleDefinition(
     IReadOnlyList<string> ConfigBindings,
     string LintImplementation,
     string FixImplementation,
-    string VerificationMethod);
+    string VerificationMethod,
+    string? Tier = null,
+    string? Channel = null)
+{
+    [JsonIgnore]
+    public string EffectiveTier => string.IsNullOrWhiteSpace(Tier) ? "Tier1" : Tier;
+
+    [JsonIgnore]
+    public string EffectiveChannel => string.IsNullOrWhiteSpace(Channel) ? "MechanicalGate" : Channel;
+
+    [JsonIgnore]
+    public bool IsTeacherChecklist => string.Equals(EffectiveChannel, "TeacherChecklist", StringComparison.OrdinalIgnoreCase);
+}
 
 public sealed record StyleConfigDocument(
     int SchemaVersion,
@@ -99,18 +111,25 @@ public sealed record StyleBehaviorRules(
     bool FormulaConversionDefault,
     IReadOnlyList<string> VideoSlideKeywords);
 
+public sealed record ForbiddenUnitCaseVariant(
+    string Bad,
+    string Expected);
+
 public sealed record SymbolsConfigDocument(
     int SchemaVersion,
     string Standard,
     string UpdatedAt,
     ItalicSymbolSpec ItalicRequired,
     UprightSymbolSpec UprightRequired,
-    SymbolFormattingRules FormattingRules);
+    SymbolFormattingRules FormattingRules,
+    IReadOnlyList<ForbiddenUnitCaseVariant>? ForbiddenUnitCaseVariants = null,
+    PreferredEncodingSpec? PreferredEncoding = null);
 
 public sealed record ItalicSymbolSpec(
     IReadOnlyList<string> QuantitySymbols,
     IReadOnlyList<string> GeometryAndVariables,
-    IReadOnlyList<string> VariableSubscripts);
+    IReadOnlyList<string> VariableSubscripts,
+    IReadOnlyList<string>? PhysicalConstants = null);
 
 public sealed record UprightSymbolSpec(
     IReadOnlyList<string> Units,
@@ -118,7 +137,17 @@ public sealed record UprightSymbolSpec(
     IReadOnlyList<string> MathConstantsAndFunctions,
     IReadOnlyList<string> ChemicalSymbols,
     IReadOnlyList<string> DescriptiveSubscripts,
-    IReadOnlyList<string> CircuitMeterLabels);
+    IReadOnlyList<string> CircuitMeterLabels,
+    IReadOnlyList<string>? NoSpaceUnits = null);
+
+public sealed record PreferredEncodingSpec(
+    string? Celsius = null,
+    string? CompoundUnitDot = null,
+    string? MultiplySign = null,
+    string? MinusSign = null,
+    string? OhmSign = null,
+    string? ForbiddenOhmSign = null,
+    string? ForbiddenBulletAsUnitDot = null);
 
 public sealed record SymbolFormattingRules(
     bool ForbidSpaceInsideCelsius,
@@ -126,7 +155,9 @@ public sealed record SymbolFormattingRules(
     string BodyInlineUnitFont,
     string FormulaUnitFont,
     string FormulaEastAsianSubscriptFont,
-    string LatexUnitWrapperPattern);
+    string LatexUnitWrapperPattern,
+    bool AllowItalicPiInOmml = true,
+    bool ClassroomBoldIntentionalDeviation = true);
 
 public sealed record PhysicsPptSpecBundle(
     string RepoRoot,

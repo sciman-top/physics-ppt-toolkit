@@ -59,4 +59,7 @@ public sealed record LintReport(
     int NotApplicableRules,
     int IndeterminateRules,
     int ApprovedExceptionRules,
-    IReadOnlyList<RuleOutcome> Rules);
+    IReadOnlyList<RuleOutcome> Rules,
+    bool MechanicalGatePassed = true,
+    int TeacherChecklistRules = 0,
+    int BaselineSuppressedFindings = 0);

@@ -48,8 +48,25 @@ public static class SlideRoleClassifier
         return result;
     }
 
-    public static SlideRole ClassifySlide(XDocument slideDoc, int slideNumber = 0)
+    public static SlideRole ClassifySlide(
+        XDocument slideDoc,
+        int slideNumber = 0,
+        SlidePart? slidePart = null,
+        IReadOnlyDictionary<int, SlideRole>? explicitRoleOverrides = null)
     {
+        if (explicitRoleOverrides is not null && explicitRoleOverrides.TryGetValue(slideNumber, out var overridden))
+            return overridden;
+
+        // New-deck master layout explicit role declaration (Tier 0 template layouts declare slide role explicitly).
+        var layoutName = slidePart?.SlideLayoutPart?.SlideLayout?.CommonSlideData?.Name?.Value;
+        if (!string.IsNullOrWhiteSpace(layoutName))
+        {
+            if (layoutName.Contains("封面", StringComparison.Ordinal)) return SlideRole.Cover;
+            if (layoutName.Contains("分隔", StringComparison.Ordinal)) return SlideRole.Divider;
+            if (layoutName.Contains("视频", StringComparison.Ordinal)) return SlideRole.Video;
+            if (layoutName.Contains("结尾", StringComparison.Ordinal)) return SlideRole.End;
+        }
+
         var spTree = slideDoc.Descendants(OpenXmlNamespaces.P + "spTree").FirstOrDefault();
         if (spTree is null) return SlideRole.Blank;
 
@@ -117,7 +134,7 @@ public static class SlideRoleClassifier
             });
 
             var hasSentencePunctuation = System.Text.RegularExpressions.Regex.IsMatch(single, @"[，。；！？,;\?!]");
-            var hasNumericUnitProse = System.Text.RegularExpressions.Regex.IsMatch(single, @"\d+(?:\.\d+)?\s*(?:kg|g|m|cm|mm|km|s|min|h|N|Pa|J|W|V|A|Ω|℃|°C|Hz)\b");
+            var hasNumericUnitProse = System.Text.RegularExpressions.Regex.IsMatch(single, @"\d+(?:\.\d+)?\s*(?:kg|g|m|cm|mm|km|s|min|h|N|Pa|kPa|J|kJ|W|kW|V|kV|mV|A|mA|Ω|℃|°C|Hz|kHz|ml|L)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
             if (single.Length <= 20 && paragraphs.Count <= 3 && !hasBullets && !hasSentencePunctuation && !hasNumericUnitProse)
             {
@@ -140,11 +157,24 @@ public static class SlideRoleClassifier
     public static bool IsSpecialExemptSlide(SlideRole role) =>
         role is SlideRole.Cover or SlideRole.End or SlideRole.Resource or SlideRole.LinkHub or SlideRole.Divider or SlideRole.Video or SlideRole.Blank;
 
+    /// <summary>
+    /// Non-video brand/special pages that bypass regular content typography/symbol rules.
+    /// Video slides are intentionally NOT excluded from symbol/video-text rules.
+    /// </summary>
+    public static bool IsBrandOrSpecialOnlyExemptSlide(SlideRole role) =>
+        role is SlideRole.Cover or SlideRole.End or SlideRole.Resource or SlideRole.LinkHub or SlideRole.Divider or SlideRole.Blank;
+
     public static string? GetPlaceholderType(XElement shapeElement) =>
         shapeElement.Element(OpenXmlNamespaces.P + "nvSpPr")
             ?.Element(OpenXmlNamespaces.P + "nvPr")
             ?.Element(OpenXmlNamespaces.P + "ph")
             ?.Attribute("type")?.Value;
+
+    public static string? GetPlaceholderIndex(XElement shapeElement) =>
+        shapeElement.Element(OpenXmlNamespaces.P + "nvSpPr")
+            ?.Element(OpenXmlNamespaces.P + "nvPr")
+            ?.Element(OpenXmlNamespaces.P + "ph")
+            ?.Attribute("idx")?.Value;
 
     public static bool IsFooterOrMetadataPlaceholder(XElement shapeElement, long slideHeightEmu = 6858000L)
     {

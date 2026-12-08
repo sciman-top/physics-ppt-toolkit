@@ -2029,7 +2029,8 @@ function Invoke-PptKitNormalizeStage {
         [string]$AuditRoot,
         [string]$RepoRoot,
         [bool]$DisableAdvanceOnClick,
-        [bool]$ExportPdf
+        [bool]$ExportPdf,
+        [string]$ImageOutputDir = ''
     )
     $cli = Resolve-PptKitCliBinary -RepoRoot $RepoRoot
     if (-not (Test-Path -LiteralPath $NormalizedDir)) { New-Item -ItemType Directory -Path $NormalizedDir -Force | Out-Null }
@@ -2038,7 +2039,7 @@ function Invoke-PptKitNormalizeStage {
 
     $ruleList = New-Object System.Collections.Generic.List[string]
     if ($DisableAdvanceOnClick) { $ruleList.Add('SLIDE.TRANSITION.ADVANCE_ON_CLICK') | Out-Null }
-    foreach ($r in @('TEXT.FONT.FAMILY', 'TEXT.FONT.SIZE_CAP', 'TEXT.BOLD.VISIBILITY', 'STYLE.DECORATIVE.EFFECTS', 'SYMBOL.GB3102.CELSIUS_SPACE', 'SYMBOL.GB3102.UPRIGHT_UNITS')) {
+    foreach ($r in @('TEXT.FONT.FAMILY', 'TEXT.FONT.SIZE_CAP', 'TEXT.BOLD.VISIBILITY', 'SLIDE.VIDEO.TEXT_STYLE', 'FORMULA.OMML.STYLE', 'STYLE.DECORATIVE.EFFECTS', 'SYMBOL.GB3102.CELSIUS_SPACE', 'SYMBOL.GB3102.UPRIGHT_UNITS')) {
         $ruleList.Add($r) | Out-Null
     }
     $rulesCsv = ($ruleList.ToArray() -join ',')
@@ -2124,6 +2125,31 @@ function Invoke-PptKitNormalizeStage {
                 Issue = 'PdfExported'
                 Details = $pdfPath
             }) | Out-Null
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($ImageOutputDir)) {
+            $fileImageDir = Join-Path $ImageOutputDir $safeName
+            if (-not (Test-Path -LiteralPath $fileImageDir)) { New-Item -ItemType Directory -Path $fileImageDir -Force | Out-Null }
+            Get-ChildItem -LiteralPath $fileImageDir -Filter 'page-*.png' -File -ErrorAction SilentlyContinue | Remove-Item -Force
+            Write-Host ("  readonly slide png export -> {0}" -f $fileImageDir)
+            $imgApp = New-PowerPointApplication
+            try {
+                $imgPres = Invoke-WithComRetry -Action {
+                    $imgApp.Presentations.Open($outPptx, -1, 0, 0)
+                }
+                try {
+                    for ($s = 1; $s -le [int]$imgPres.Slides.Count; $s++) {
+                        $pngPath = Join-Path $fileImageDir ("page-{0:D3}.png" -f $s)
+                        $imgPres.Slides.Item($s).Export($pngPath, 'PNG', 1920, 1080)
+                    }
+                } finally {
+                    try { $imgPres.Close() } catch {}
+                    Release-ComObjectSafe -ComObject $imgPres
+                }
+            } finally {
+                Stop-PowerPointApplicationIfIdle -Application $imgApp
+                Release-ComObjectSafe -ComObject $imgApp
+            }
         }
     }
 
@@ -3369,7 +3395,8 @@ if ($Mode -eq 'CheckOnly' -or ($Mode -ne 'ForceRebuild' -and -not $SkipPreflight
     Write-Host "Step 2/${stepCount}: report-only inspection skipped for fast profile"
 }
 
-$usePptKitWriteEngine = (-not $LegacyComEngine) -and (-not $IncludeReviewArtifacts)
+# Single write-back engine invariant: review artifact switches NEVER silently downgrade to legacy COM.
+$usePptKitWriteEngine = -not $LegacyComEngine
 $pptKitAuditRoot = Join-Path $OutputRoot '17_规则合规审计'
 
 if ($Mode -eq 'CheckOnly') {
@@ -3379,7 +3406,8 @@ if ($Mode -eq 'CheckOnly') {
     Write-Host ("Step 3/{0}: normalize ({1})" -f $stepCount, $(if ($usePptKitWriteEngine) { 'PptKit.OpenXml' } else { 'LegacyCom' }))
     if ($usePptKitWriteEngine) {
         $exportStage1Pdf = -not (($Mode -eq 'SafeNormalize') -or $BrandRefresh -or $HighlightBox)
-        Invoke-PptKitNormalizeStage -Files $files -IdentityMap $identityMap -NormalizedDir $normalizedDir -BackupDir $backupDir -ReportPath $finalReportPath -AuditRoot $pptKitAuditRoot -RepoRoot $root -DisableAdvanceOnClick ([bool]$script:EffectiveDisableAdvanceOnClick) -ExportPdf $exportStage1Pdf
+        $stage1ImageDir = if ($IncludeReviewArtifacts -and -not $reusePreparedAiEvidence) { $imageDir } else { '' }
+        Invoke-PptKitNormalizeStage -Files $files -IdentityMap $identityMap -NormalizedDir $normalizedDir -BackupDir $backupDir -ReportPath $finalReportPath -AuditRoot $pptKitAuditRoot -RepoRoot $root -DisableAdvanceOnClick ([bool]$script:EffectiveDisableAdvanceOnClick) -ExportPdf $exportStage1Pdf -ImageOutputDir $stage1ImageDir
         if ($FullChain) {
             $stageDir = Join-Path $OutputRoot '02_阶段副本'
             if (-not (Test-Path -LiteralPath $stageDir)) { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null }

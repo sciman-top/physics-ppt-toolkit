@@ -74,11 +74,11 @@ public static class SpecLoader
         sb.AppendLine();
         sb.AppendLine("## 2. 规则覆盖与验证归宿总表");
         sb.AppendLine();
-        sb.AppendLine("| 规则编号 | 名称 | 域 | 风险 | 自动化级别 | Lint 归宿 | Fix 归宿 | 验证方式 |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 规则编号 | 名称 | 域 | 层级 | 通道 | 风险 | 自动化级别 | Lint 归宿 | Fix 归宿 | 验证方式 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
         foreach (var r in bundle.Registry.Rules)
         {
-            sb.AppendLine($"| `{r.Id}` | {r.Name} | {r.Domain} | {r.RiskLevel} | `{r.AutomationLevel}` | `{r.LintImplementation}` | `{r.FixImplementation}` | {r.VerificationMethod} |");
+            sb.AppendLine($"| `{r.Id}` | {r.Name} | {r.Domain} | `{r.EffectiveTier}` | `{r.EffectiveChannel}` | {r.RiskLevel} | `{r.AutomationLevel}` | `{r.LintImplementation}` | `{r.FixImplementation}` | {r.VerificationMethod} |");
         }
         sb.AppendLine();
         sb.AppendLine("## 3. 逐条规则目标与豁免边界");
