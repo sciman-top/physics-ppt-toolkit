@@ -16,6 +16,7 @@ Follow this strict closed-loop protocol whenever adding or changing a courseware
    - `Tier3`: Pedagogical or ambiguous semantic check → route to `channel: "TeacherChecklist"` (never pollute the mechanical gate with permanent `Indeterminate` noise).
 2. **Keep parameters in JSON truth**:
    - Style tokens → `config/physics-ppt-style.config.json`
+   - Per-lesson formula whitelist → `config/formula-lesson-whitelist.json` (also hashed in `tools/Invoke-FormulaOleBatch.ps1`'s `$script:SignatureConfigHash`; any new config split must update batch signature hashing)
    - Physics quantities, units, case variants (array of `{bad, expected}` for PowerShell JSON compatibility), and encoding rules → `config/physics-symbols.json`
    - Never hand-edit `docs/规范规则覆盖索引.md`; regenerate it with `pptkit export-rules-doc`.
 
