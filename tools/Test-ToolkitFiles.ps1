@@ -1058,6 +1058,39 @@ if ($whitespaceRunXml -notmatch '<a:t> </a:t>') { throw 'Whitespace-only a:t rou
 # really holds, so the mapping must verify the fingerprint.
 $fingerprintCommonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\PhysicsPpt.Common.ps1'), [ref]$null, [ref]$null)
 
+# Explicit-output-root guard probe: an explicit -OutputRoot must never join
+# the code root that holds the repositories (the 20261207 acceptance runs
+# wrote physics-ppt-toolkit-acceptance-* beside the project), must never nest
+# the input (the recursive scan re-reads the delivery it writes), and stays
+# confined to reports/_archive when it does live inside the project.
+$outputRootFnAst = $fingerprintCommonAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-WorkflowOutputRootForbidden' }, $true) | Select-Object -First 1
+if ($null -eq $outputRootFnAst) { throw 'Test-WorkflowOutputRootForbidden function definition not found for the behavioral probe.' }
+Invoke-Expression $outputRootFnAst.Extent.Text
+$outputRootProbe = [ordered]@{
+    codeRoot = 'D:\work\code'
+    projectRoot = 'D:\work\code\physics-ppt-toolkit'
+    input = 'D:\work\code\physics-ppt-toolkit\PPTX\17.1电流与电压、电阻的关系（王耀强）.pptx'
+}
+$outputRootProbeCases = @(
+    @('code-root sibling delivery (20261207 regression)', 'D:\work\code\physics-ppt-toolkit-acceptance-20261207-real26', $true),
+    @('code root itself', 'D:\work\code', $true),
+    @('project root itself', 'D:\work\code\physics-ppt-toolkit', $true),
+    @('new top-level project directory', 'D:\work\code\physics-ppt-toolkit\acceptance-20261207', $true),
+    @('ad-hoc reports/ directory', 'D:\work\code\physics-ppt-toolkit\reports\run_20261207', $true),
+    @('input ancestor output root', 'D:\work\code\physics-ppt-toolkit\PPTX', $true),
+    @('input dir as output root', 'D:\work\code\physics-ppt-toolkit\PPTX\17.1电流与电压、电阻的关系（王耀强）.pptx', $true),
+    @('sibling data drive delivery', 'D:\课件\输出\20261207', $false),
+    @('reports/_archive batch', 'D:\work\code\physics-ppt-toolkit\reports\_archive\20261207-acceptance-runs', $false),
+    @('temp scratch root', 'C:\Users\probe\AppData\Local\Temp\ppt-acceptance', $false)
+)
+foreach ($outputRootCase in $outputRootProbeCases) {
+    $outputRootReason = Test-WorkflowOutputRootForbidden -OutputRoot ([string]$outputRootCase[1]) -ProjectRoot $outputRootProbe.projectRoot -InputPath $outputRootProbe.input -CodeRoot $outputRootProbe.codeRoot
+    $outputRootRejected = -not [string]::IsNullOrWhiteSpace($outputRootReason)
+    if ($outputRootRejected -ne [bool]$outputRootCase[2]) {
+        throw ("Output-root guard probe failed for {0}: expected rejected={1}, got rejected={2} ({3})" -f $outputRootCase[0], $outputRootCase[2], $outputRootRejected, $outputRootReason)
+    }
+}
+
 # Deck-stem canonicalization probe: stage-suffix stripping must fully resolve
 # compound lineage names (X.brand.callout) to the clean stem. A half-stripped
 # stem (X.brand) yields reports/X.brand_v<N>, a layout-gate violation

@@ -1032,6 +1032,50 @@ function New-VersionedDeliveryRoot {
     throw "Unable to claim a unique versioned delivery directory under $ReportsRoot."
 }
 
+function Test-WorkflowOutputRootForbidden {
+    # Workspace hygiene guard shared by the production entrypoint and the
+    # toolkit gate probe: an explicit -OutputRoot inside -CodeRoot (the
+    # workspace that holds personal project repositories, e.g. D:\CODE) or
+    # inside the project root itself would spray delivery directories next to
+    # the repositories (the 20261207 acceptance runs landed exactly there).
+    # reports/_archive may be opted into so acceptance batches stay inside
+    # the project; neither a code-root child named *_v<N> nor batch folders
+    # in the code root are covered by the reports/ layout gate.
+    # -InputPath is also refused: an ancestor output root makes the recursive
+    # input scan pick up the delivery it is writing.
+    param(
+        [Parameter(Mandatory = $true)][string]$OutputRoot,
+        [Parameter(Mandatory = $true)][string]$ProjectRoot,
+        [string]$InputPath = '',
+        [string]$CodeRoot = ''
+    )
+    $isUnder = {
+        param([string]$Path, [string]$Parent)
+        if ([string]::IsNullOrWhiteSpace($Parent)) { return $false }
+        $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+        $root = [System.IO.Path]::GetFullPath($Parent).TrimEnd('\')
+        return ($full.Equals($root, [System.StringComparison]::OrdinalIgnoreCase) -or
+            $full.StartsWith($root + '\', [System.StringComparison]::OrdinalIgnoreCase))
+    }
+    $reportsRoot = [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot 'reports'))
+    $archiveRoot = [System.IO.Path]::GetFullPath((Join-Path $reportsRoot '_archive'))
+    if (& $isUnder $OutputRoot $reportsRoot) {
+        if (-not (& $isUnder $OutputRoot $archiveRoot)) {
+            return ('reports/ is reserved for auto-versioned <deck>_v<N> deliveries. Drop -OutputRoot to auto-version, or point it at reports\_archive\<batch> (got: {0})' -f $OutputRoot)
+        }
+    } elseif (-not [string]::IsNullOrWhiteSpace($CodeRoot) -and (& $isUnder $OutputRoot $CodeRoot)) {
+        return ('an explicit -OutputRoot must not live inside the code root {0} (got: {1}); keep delivery roots under the project or another data drive' -f $CodeRoot, $OutputRoot)
+    } elseif (& $isUnder $OutputRoot $ProjectRoot) {
+        # Inside the project but outside reports/: a new top-level directory
+        # would join the repository set the reports/ gate already guards.
+        return ('an explicit -OutputRoot must stay under reports\_archive\<batch> inside the project (got: {0})' -f $OutputRoot)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($InputPath) -and (& $isUnder $InputPath $OutputRoot)) {
+        return ('-OutputRoot must not be the input path or an ancestor of it; the recursive input scan would re-read the delivery being written (got: {0})' -f $OutputRoot)
+    }
+    return ''
+}
+
 function Convert-XmlDocumentToString {
     # Canonical part serialization shared by the PPTX write-back scripts:
     # indented, XML declaration omitted (Write-ZipEntryText decides the
@@ -2639,7 +2683,7 @@ function Invoke-PptKitTerminalAudit {
             if ($hasScope -and ($RuleIds -notcontains $ruleId)) { continue }
 
             $ruleStatus = if ($ruleOutcome.PSObject.Properties['status']) { [string]$ruleOutcome.status } else { [string]$ruleOutcome.Status }
-            $findingsProp = if ($ruleOutcome.PSObject.Properties['findings']) { @($ruleOutcome.findings) } else { @($ruleOutcome.Findings) }
+            $findingsProp = @(if ($ruleOutcome.PSObject.Properties['findings']) { $ruleOutcome.findings } else { $ruleOutcome.Findings })
             $hasErrorFinding = @($findingsProp | Where-Object {
                 $sev = if ($_.PSObject.Properties['severity']) { [string]$_.severity } else { [string]$_.Severity }
                 $sev -eq 'Error'

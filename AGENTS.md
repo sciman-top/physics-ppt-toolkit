@@ -19,6 +19,7 @@
 ## B. 执行边界
 - `config/` 管样式、符号与规则注册表（纸面 JSON Schema 已裁撤，契约由工具运行时校验与 `examples/fixtures` 定义）；`src/PptKit.*` 管统一的 `.NET 10 + DocumentFormat.OpenXml` 规则检查与计划改写核心；`tools/` 管 PowerShell/Python/.NET 自动化；历史 `vba/` 与旧 COM 写回脚本（`Normalize-PhysicsPpt.ps1`、`Apply-PptxBrandVisualRefresh.ps1`、`Apply-PptxHighlightBoxStyle.ps1`、`Set-PptxTextBold.ps1`）已于 2026-12-08 彻底物理清场退役（git 历史可取回）。
 - 新工具必须纳入 `tools/Test-ToolkitFiles.ps1`；`reports/` 是可再生成产物，默认不新增跟踪文件。
+- 显式 `-OutputRoot` 由 `Test-WorkflowOutputRootForbidden` 预检守卫：不得落在代码根（默认项目根上级，可用 `PHYSICS_PPT_CODE_ROOT` 覆盖）或项目根内，唯一例外是 `reports\_archive\<批次>`；批量验收统一写这里。门禁按真实代码根路径做行为探针，覆盖此约束。
 - 交付布局（2026-10-29 定版）：`01_交付物/` 顶层只放与源件同名的最终 PPTX/PDF（唯一对外交付）；规范化/品牌/强调框阶段副本及阶段 PDF 存 `02_阶段副本/`；全链与公式批次交付共用此布局，`summary.md` 在版本目录根级。
 - OCR、AI 清晰化、媒体重编码及其 vendor/npm 依赖已于 2026-10-10 归档（git 历史可整链取回）；联网视觉 API 仍默认关闭，只有当前任务明确需要并有样本收益证据时才按归档批次恢复。
 - `PPTX/` 是真实样本资产；新增、替换或删除大样本必须说明用途，普通代码回滚不得触碰无关样本变更。

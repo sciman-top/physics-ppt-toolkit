@@ -3222,14 +3222,20 @@ if (-not $explicitOutputRoot) {
 }
 $OutputRoot = [System.IO.Path]::GetFullPath($OutputRoot)
 if ($explicitOutputRoot) {
-    # Strong layout constraint: reports/ is reserved for <deck>_v<N> versioned
-    # deliveries; an explicit OutputRoot must live somewhere else entirely.
-    $reportsRoot = [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $PSScriptRoot) 'reports'))
-    $reportsPrefix = $reportsRoot.TrimEnd('\') + '\'
-    if ($OutputRoot.StartsWith($reportsPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
-        $OutputRoot.TrimEnd('\').Equals($reportsRoot.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw ("reports/ is reserved for <deck>_v<N> versioned deliveries. Drop -OutputRoot to auto-version, or point -OutputRoot outside reports/ (got: {0})" -f $OutputRoot)
+    # Workspace hygiene guard (shared with the toolkit gate probe): reports/
+    # stays reserved for <deck>_v<N> versioned deliveries unless the target
+    # is reports\_archive\<batch>, and a delivery root must never join the
+    # code root that holds the repositories or the project root itself - the
+    # 20261207 acceptance runs wrote physics-ppt-toolkit-acceptance-* beside
+    # the project. The code root defaults to the project's parent directory
+    # and can be overridden with PHYSICS_PPT_CODE_ROOT.
+    $codeRoot = if (-not [string]::IsNullOrWhiteSpace($env:PHYSICS_PPT_CODE_ROOT)) {
+        [System.IO.Path]::GetFullPath($env:PHYSICS_PPT_CODE_ROOT)
+    } else {
+        [System.IO.Path]::GetDirectoryName($root.TrimEnd('\'))
     }
+    $outputRootRejectReason = Test-WorkflowOutputRootForbidden -OutputRoot $OutputRoot -ProjectRoot $root -InputPath $inputFullPath -CodeRoot $codeRoot
+    if (-not [string]::IsNullOrWhiteSpace($outputRootRejectReason)) { throw $outputRootRejectReason }
 }
 $files = @(Get-PresentationFiles -Path $inputFullPath -Pattern $FilePattern -Recurse:$Recurse -SupportedExtensions @('.pptx', '.pptm') -ExcludedRoots @($OutputRoot))
 if ($files.Count -eq 0) { throw "No .pptx/.pptm files found in $inputFullPath" }
