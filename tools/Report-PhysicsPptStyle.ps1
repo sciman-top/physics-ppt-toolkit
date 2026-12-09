@@ -30,11 +30,11 @@ if (-not (Test-Path -LiteralPath $OutputDir)) {
 }
 
 $item = Get-Item -LiteralPath $InputPath
-$files = if ($item.PSIsContainer) {
-    @(Get-ChildItem -LiteralPath $item.FullName -Filter '*.ppt*' -File -Recurse:$Recurse | Where-Object { $_.Name -notlike '~$*' -and $_.Extension -in @('.pptx', '.pptm') } | Sort-Object FullName)
+$files = @(if ($item.PSIsContainer) {
+    Get-ChildItem -LiteralPath $item.FullName -Filter '*.ppt*' -File -Recurse:$Recurse | Where-Object { $_.Name -notlike '~$*' -and $_.Extension -in @('.pptx', '.pptm') } | Sort-Object FullName
 } else {
-    @($item)
-}
+    $item
+})
 
 $rows = New-Object System.Collections.Generic.List[object]
 foreach ($file in $files) {
@@ -61,10 +61,10 @@ foreach ($file in $files) {
 }
 
 $csvPath = Join-Path $OutputDir 'physics-ppt-normalize-report.csv'
-$csvLines = New-Object System.Collections.Generic.List[string]
-$csvLines.Add('"File","FilePath","Slide","Shape","Issue","Details"') | Out-Null
-foreach ($r in $rows) {
-    $csvLines.Add(($r | ConvertTo-Csv -NoTypeInformation | Select-Object -Skip 1)) | Out-Null
+if ($rows.Count -gt 0) {
+    $csvText = ($rows | ConvertTo-Csv) -join "`r`n"
+} else {
+    $csvText = '"File","FilePath","Slide","Shape","Issue","Details"'
 }
-[System.IO.File]::WriteAllText($csvPath, ($csvLines -join "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+[System.IO.File]::WriteAllText($csvPath, $csvText, (New-Object System.Text.UTF8Encoding($true)))
 Write-Host "Report-only lint complete: $csvPath ($($files.Count) file(s))"
