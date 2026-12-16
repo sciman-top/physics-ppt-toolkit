@@ -188,20 +188,43 @@ function Invoke-VersionProbeCached {
 
 function Invoke-DotNetSdkProbeCached {
     param([Parameter(Mandatory = $true)][string]$DotNetPath)
-    $key = Get-ToolchainProbeIdentityKey -FilePath $DotNetPath -Arguments @('--list-sdks')
-    $entry = Get-ToolchainProbeCacheEntry -Key $key
-    if ($null -ne $entry) {
-        return [pscustomobject]@{ ExitCode = [int]$entry.exitCode; FirstSdk = [string]$entry.firstSdk }
+
+    # `dotnet --version` is the authoritative answer for which SDK this repo's
+    # builds resolve to: it honors the root global.json when present and falls
+    # back to the highest installed SDK otherwise. --list-sdks merely
+    # enumerates and its first line can differ from that resolution on
+    # multi-SDK machines, so it is kept only to explain resolution failures.
+    $probe = $null
+    Push-Location -LiteralPath $root
+    try {
+        $probe = Invoke-VersionProbeCached -FilePath $DotNetPath -Arguments @('--version')
+    } finally {
+        Pop-Location
+    }
+    if ($probe.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($probe.Text)) {
+        return [pscustomobject]@{ ExitCode = 0; FirstSdk = $probe.Text; Details = '' }
     }
 
-    # The EAP guard lives in the shared helper (same reason as Invoke-VersionProbe).
-    $sdks = Invoke-NativeCommandWithEapGuard -FilePath $DotNetPath -Arguments @('--list-sdks')
-    $sdkLines = @($sdks | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
-    $exitCode = $LASTEXITCODE
-    if ($exitCode -eq 0 -and $sdkLines.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($key)) {
-        Save-ToolchainProbeCacheEntry -Key $key -Payload ([pscustomobject]@{ exitCode = [int]$exitCode; firstSdk = [string]$sdkLines[0] })
+    # Resolution failed (typically a machine without the SDK series global.json
+    # pins). Enumerate what IS installed so the report names the real gap.
+    $sdkLines = @()
+    $listExitCode = 999
+    Push-Location -LiteralPath $root
+    try {
+        # The EAP guard lives in the shared helper (same reason as Invoke-VersionProbe).
+        $sdks = Invoke-NativeCommandWithEapGuard -FilePath $DotNetPath -Arguments @('--list-sdks')
+        $sdkLines = @($sdks | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        $listExitCode = $LASTEXITCODE
+    } catch {
+        # Leave the defaults; a spawn failure reports through the exit code below.
+    } finally {
+        Pop-Location
     }
-    return [pscustomobject]@{ ExitCode = $exitCode; FirstSdk = if ($sdkLines.Count -gt 0) { [string]$sdkLines[0] } else { '' } }
+    if ($listExitCode -eq 0 -and $sdkLines.Count -gt 0) {
+        $installed = (($sdkLines | ForEach-Object { ([string]$_ -split '\s+')[0] }) -join ', ')
+        return [pscustomobject]@{ ExitCode = $probe.ExitCode; FirstSdk = ''; Details = "SDK resolution failed; installed SDKs: $installed." }
+    }
+    return [pscustomobject]@{ ExitCode = $probe.ExitCode; FirstSdk = ''; Details = '' }
 }
 
 function Test-DotNetSdk {
@@ -213,15 +236,17 @@ function Test-DotNetSdk {
         return
     }
 
+    $failureDetails = 'dotnet exists, but no SDK is available.'
     foreach ($candidate in $candidates) {
         $sdkProbe = Invoke-DotNetSdkProbeCached -DotNetPath $candidate
         if ($sdkProbe.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sdkProbe.FirstSdk)) {
             Add-ToolchainCheck -Name '.NET SDK' -Tier $Tier -Status 'OK' -Version $sdkProbe.FirstSdk -Path $candidate
             return
         }
+        if (-not [string]::IsNullOrWhiteSpace($sdkProbe.Details)) { $failureDetails = $sdkProbe.Details }
     }
 
-    Add-ToolchainCheck -Name '.NET SDK' -Tier $Tier -Status 'FAIL' -Path ($candidates -join '; ') -Details 'dotnet exists, but no SDK is available.'
+    Add-ToolchainCheck -Name '.NET SDK' -Tier $Tier -Status 'FAIL' -Path ($candidates -join '; ') -Details $failureDetails
 }
 
 function Test-PowerPointCom {
