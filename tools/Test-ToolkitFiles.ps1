@@ -27,6 +27,7 @@ if (-not ($PSVersionTable.PSEdition -eq 'Core' -and $PSVersionTable.PSVersion.Ma
 # --- 1. Required files existence check ---
 $required = @(
     'AGENTS.md',
+    'global.json',
     '.gitattributes',
     '.github\workflows\windows-self-check.yml',
     'README.md',
