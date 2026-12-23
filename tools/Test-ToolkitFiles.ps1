@@ -620,6 +620,40 @@ foreach ($agentSkillName in @('physics-ppt-lint-and-fix', 'physics-ppt-visual-re
         throw ".agents/skills/$agentSkillName/SKILL.md contains unfinished scaffold text."
     }
 }
+$agentVisualSkillPath = Join-Path $root '.agents\skills\physics-ppt-visual-review\SKILL.md'
+$agentVisualSkill = Get-Content -LiteralPath $agentVisualSkillPath -Raw -Encoding UTF8
+if ($agentVisualSkill -notmatch '(?s)Read the complete review protocol in `manual/physics-ppt-visual-review/SKILL\.md`') {
+    throw '.agents/skills/physics-ppt-visual-review/SKILL.md must point to the canonical review protocol.'
+}
+if ($agentVisualSkill -notmatch 'manual/physics-ppt-visual-review/references/review-result\.schema\.json') {
+    throw '.agents/skills/physics-ppt-visual-review/SKILL.md must identify the canonical result schema.'
+}
+$workflowSkillPath = Join-Path $root '.agents\skills\physics-ppt-workflow\SKILL.md'
+$workflowSkill = Get-Content -LiteralPath $workflowSkillPath -Raw -Encoding UTF8
+$workflowCommand = [regex]::Match($workflowSkill, '(?m)^\s*-\s*Run `tools/Invoke-PhysicsPptWorkflow\.ps1(?<arguments>[^`\r\n]*)`')
+if (-not $workflowCommand.Success) {
+    throw '.agents/skills/physics-ppt-workflow/SKILL.md is missing its Invoke-PhysicsPptWorkflow example.'
+}
+$workflowScriptPath = Join-Path $root 'tools\Invoke-PhysicsPptWorkflow.ps1'
+$workflowTokens = $null
+$workflowParseErrors = $null
+$workflowAst = [System.Management.Automation.Language.Parser]::ParseFile($workflowScriptPath, [ref]$workflowTokens, [ref]$workflowParseErrors)
+if ($null -ne $workflowParseErrors -and @($workflowParseErrors).Count -gt 0) {
+    throw 'tools/Invoke-PhysicsPptWorkflow.ps1 cannot be parsed for skill argument validation.'
+}
+$workflowParameters = @($workflowAst.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+$workflowArguments = [regex]::Matches($workflowCommand.Groups['arguments'].Value, '(?<!\w)-(?<name>[A-Za-z][A-Za-z0-9]*)')
+foreach ($argument in $workflowArguments) {
+    if ($argument.Groups['name'].Value -notin $workflowParameters) {
+        throw (".agents/skills/physics-ppt-workflow/SKILL.md uses unsupported Invoke-PhysicsPptWorkflow parameter '-{0}'." -f $argument.Groups['name'].Value)
+    }
+}
+foreach ($operatorDocPath in @('AGENTS.md', 'README.md')) {
+    $operatorDoc = Get-Content -LiteralPath (Join-Path $root $operatorDocPath) -Raw -Encoding UTF8
+    if ($operatorDoc -match '(?i)-LegacyComEngine') {
+        throw ("{0} references the unsupported -LegacyComEngine parameter." -f $operatorDocPath)
+    }
+}
 $visualReviewSchemaPath = Join-Path $root 'manual\physics-ppt-visual-review\references\review-result.schema.json'
 $visualReviewSchema = Get-Content -LiteralPath $visualReviewSchemaPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($visualReviewSchema.title -ne 'Physics PPT visual review result') { throw 'Visual review result schema is invalid.' }

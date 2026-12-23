@@ -24,8 +24,8 @@ Follow this strict operating contract whenever working on junior-high physics PP
   5. Run the closed-loop Tier 2 layout-guarded apply (automatic read-only PowerPoint host measurement → ≤2 bounded shrink rounds >= 24 pt → exact single-shape rollback for persistent overflows):
      `pwsh -NoProfile -File tools/Invoke-PptKitLayoutGuardedApply.ps1 -InputPath "<src.pptx>" -OutputPath "<dst.pptx>" -ReceiptJson "<layout-guard-receipt.json>"`
   6. Never modify `<src.pptx>` in place.
-- **Full delivery chain (`-FullChain`, always `PptKit.OpenXml` write-back — review switches never downgrade to legacy COM)**:
-  - Run `tools/Invoke-PhysicsPptWorkflow.ps1 -InputPath "<src.pptx>" -Mode NormalizeAndPdf -FullChain -DisableAdvanceOnClick` (stages 1–3 all run zero-COM via `PptKit.OpenXml`; PowerPoint is used read-only for PDF/PNG export and layout measurement; Error-level `pptKitFinalLint` violations block delivery; pass `-LegacyComEngine` only for emergency rollback).
+- **Full delivery chain (`-FullChain`, with `PptKit.OpenXml` write-back)**:
+  - Run `tools/Invoke-PhysicsPptWorkflow.ps1 -InputPath "<src.pptx>" -Mode NormalizeAndPdf -FullChain -DisableAdvanceOnClick` (stages 1–3 run via `PptKit.OpenXml`; PowerPoint is used read-only for PDF/PNG export and layout measurement; Error-level `pptKitFinalLint` violations block delivery).
 
 ## 2. Mandatory Verification & Visual QA Closure
 
