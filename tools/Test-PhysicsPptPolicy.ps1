@@ -636,6 +636,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Standalone AI packet export failed in a clean PowerShell host.' }
     $standalone = Get-Content -LiteralPath $standalonePacket -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($standalone.status -ne 'Ready' -or $standalone.files[0].pages.Count -ne 1) { throw 'Standalone AI packet did not prepare the complete page pair.' }
+    if ($standalone.skill -ne '.agents/skills/physics-ppt-visual-review/SKILL.md' -or $standalone.resultSchema -ne 'manual/physics-ppt-visual-review/references/review-result.schema.json') {
+        throw 'Standalone AI packet does not reference the loadable repository skill and canonical result schema.'
+    }
     foreach ($collision in @('Packet', 'Snapshot', 'Whitelist', 'Ole')) {
         $rejectedCollision = $false
         try {
